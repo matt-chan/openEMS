@@ -31,6 +31,7 @@
 #include "engine_cpu.h"
 #include "engine_gpu.h"
 #include "gpu_backend.h"
+#include "extensions/operator_ext_conformal.h"
 #include "extensions/operator_extension.h"
 #include "extensions/operator_ext_excitation.h"
 #include "Common/processfields.h"
@@ -1270,6 +1271,10 @@ int Operator::CalcECOperator( DebugFlags debugFlags )
 
 	if (Calc_EC()==0)
 		return -1;
+
+	for (Operator_Extension* ext : m_Op_exts)
+		if (!ext->BuildECExtension())
+			ext->SetActive(false);
 
 	m_InvaildTimestep = false;
 	opt_dT = 0;
@@ -2545,7 +2550,7 @@ void Operator::CalcPEC_Range(unsigned int startX, unsigned int stopX, unsigned i
 					CSProperties* prop = CSX->GetPropertyByCoordPriority(coord, vPrims, true);
 					if (prop)
 					{
-						if (prop->GetType()==CSProperties::METAL) //set to PEC
+						if ((prop->GetType()==CSProperties::METAL) && !Operator_Ext_Conformal::IsConformal(prop)) //set to PEC (a conformal metal: Operator_Ext_Conformal)
 						{
 							SetVV(n,pos[0],pos[1],pos[2], 0 );
 							SetVI(n,pos[0],pos[1],pos[2], 0 );

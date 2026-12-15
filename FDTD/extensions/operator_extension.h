@@ -51,6 +51,9 @@ public:
 	*/
 	virtual bool BuildExtension() {return true;}
 
+	//! Change circuit values before the timestep is computed from them, with Operator::SetEC(); false: nothing to do (the extension is dropped)
+	virtual bool BuildECExtension() {return true;}
+
 	virtual Engine_Extension* CreateEngineExtention() {return 0;}
 	virtual Engine_Extension* GetEngineExtention() {return m_Eng_Ext;}
 
