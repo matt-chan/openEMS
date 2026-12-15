@@ -54,7 +54,7 @@ bool Operator_Ext_ConformalSheet::HasConformalSheet(ContinuousStructure* CSX)
 	return false;
 }
 
-Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op) : Operator_Extension(op)
+Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op, double freq) : Operator_Extension(op)
 {
 	m_EMin = EnvDouble("OPENEMS_CONFORMAL_EMIN", m_EMin);
 	m_AMin = EnvDouble("OPENEMS_CONFORMAL_AMIN", m_AMin);
@@ -64,6 +64,16 @@ Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op) : Operato
 	{
 		if (!IsConformalSheet(prop))
 			continue;
+		double Rs = 0;
+		if (CSPropConductingSheet* cs = dynamic_cast<CSPropConductingSheet*>(prop))
+		{
+			const double sigma = cs->GetConductivity(), thick = cs->GetThickness();
+			if ((sigma>0) && (freq>0))
+			{
+				const double delta = 1/std::sqrt(M_PI*freq*4e-7*M_PI*sigma);
+				Rs = 1/(sigma*((thick>0) ? std::min(delta, thick) : delta));
+			}
+		}
 		for (size_t i=0; i<prop->GetQtyPrimitives(); ++i)
 		{
 			CSPrimitives* prim = prop->GetPrimitive(i);
@@ -107,6 +117,7 @@ Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op) : Operato
 						t.bb[2*d] = std::min({t.p[0][d], t.p[1][d], t.p[2][d]});
 						t.bb[2*d+1] = std::max({t.p[0][d], t.p[1][d], t.p[2][d]});
 					}
+					t.Rs = Rs;
 					m_Tri.push_back(t);
 				}
 			}
@@ -273,6 +284,7 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				const double len = B[n]-A[n];
 				bool pec = false;
 				std::vector<double> ts;
+				uint32_t tri = 0;
 				for (uint32_t t : tris)
 				{
 					if (OnTri(M, m_Tri[t].p, m_Tri[t].nrm, 1e-6*len) && (std::fabs(m_Tri[t].nrm[n])<1e-6))
@@ -287,18 +299,21 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 					for (double x : ts)
 						dup |= std::fabs(x-s)<1e-7;
 					if (!dup)
+					{
 						ts.push_back(s);
+						tri = t;
+					}
 				}
 				if (pec)
 				{
 					// on a sheet; crossed by another (where two sheets meet), it still splits its faces
 					m_PECEdges.push_back(k);
 					if (ts.size()==1)
-						m_CutEdges[k] = {ts[0], true, true};
+						m_CutEdges[k] = {ts[0], true, true, tri};
 					continue;
 				}
 				if (ts.size()==1)
-					m_CutEdges[k] = {ts[0], ts[0]<m_EMin, (1-ts[0])<m_EMin};
+					m_CutEdges[k] = {ts[0], ts[0]<m_EMin, (1-ts[0])<m_EMin, tri};
 				else if (ts.size()>1)
 					++m_numTouched;
 			}
@@ -330,6 +345,7 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				const double du = L[nP][p[nP]+1]-L[nP][p[nP]], dv = L[nPP][p[nPP]+1]-L[nPP][p[nPP]];
 				double X[2][2];
 				int nx = 0;
+				double Rs = 0, nrm[3] = {0, 0, 0};
 				auto cut = [&](int d, int s1, int s2, double& t) {
 					q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
 					q[nP] += s1; q[nPP] += s2;
@@ -338,6 +354,18 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 						return false;
 					t = it->second.t;
 					return true;
+				};
+				auto triOf = [&](int d, int s1, int s2) {
+					q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
+					q[nP] += s1; q[nPP] += s2;
+					auto it = m_CutEdges.find(Key(d, q));
+					if (it==m_CutEdges.end())
+						return;
+					const Tri& T = m_Tri[it->second.tri];
+					Rs += 0.5*T.Rs;
+					const double sg = (nrm[0]*T.nrm[0]+nrm[1]*T.nrm[1]+nrm[2]*T.nrm[2]<0) ? -1 : 1;
+					for (int a=0; a<3; ++a)
+						nrm[a] += sg*T.nrm[a];
 				};
 				double t;
 				int cuts = 0;
@@ -389,6 +417,24 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				area = std::fabs(0.5*area)/(du*dv);
 				sp.area[0] = area;
 				sp.area[1] = 1-area;
+				// the sheet's piece of the loop: E along it is Rs times the surface current, n_sheet x H; of H along n
+				// (the current of this face) the part along the chord's in-sheet normal
+				triOf(nPP, 0, 0); triOf(nPP, 1, 0); triOf(nP, 0, 0); triOf(nP, 0, 1);
+				sp.Rloss = 0;
+				if (Rs>0)
+				{
+					double ch[3] = {0, 0, 0};
+					ch[nP] = X[1][0]-X[0][0];
+					ch[nPP] = X[1][1]-X[0][1];
+					const double len = std::sqrt(ch[nP]*ch[nP] + ch[nPP]*ch[nPP]);
+					const double nn = std::sqrt(nrm[0]*nrm[0]+nrm[1]*nrm[1]+nrm[2]*nrm[2]);
+					// (chord x n_sheet) . e_n / |chord|
+					const double cx = (ch[(n+1)%3]*nrm[(n+2)%3] - ch[(n+2)%3]*nrm[(n+1)%3])/(len*nn);
+					// the dual length along n
+					const double d0 = (p[n]>0) ? L[n][p[n]]-L[n][p[n]-1] : L[n][p[n]+1]-L[n][p[n]];
+					const double d1 = (p[n]+1<N[n]) ? L[n][p[n]+1]-L[n][p[n]] : d0;
+					sp.Rloss = Rs*len*std::fabs(cx)/(0.5*(d0+d1));
+				}
 				m_SplitFaces[k] = sp;
 			}
 	}
@@ -504,7 +550,7 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				}
 				u.at = (part==0) ? engine(n, p) : ghost((int32_t)m_numGhost[1]++, n, p);
 				u.ec0 = Lv*a;
-				u.ec1 = Rv*a;
+				u.ec1 = Rv*a + sf->second.Rloss;
 			}
 			for (int i=0; i<4; ++i)
 			{
@@ -784,6 +830,22 @@ bool Operator_Ext_ConformalSheet::BuildECExtension(double& dT)
 bool Operator_Ext_ConformalSheet::BuildExtension()
 {
 	Operator* op = m_Op;
+	// a cut cell in an absorbing boundary (PML, Mur) would be updated twice, its extension overwriting
+	// ours: the run grows without bound. Refuse rather than run it
+	for (std::vector<Unknown>* v : {&m_Volt, &m_Curr})
+		for (const Unknown& u : *v)
+			for (int d=0; d<3; ++d)
+			{
+				const unsigned int lo = op->GetBCSize(2*d), hi = op->GetBCSize(2*d+1);
+				const unsigned int N = op->GetNumberOfLines(d, true);
+				if ((u.at.pos[d]<lo) || (u.at.pos[d]+hi+1>N))
+				{
+					std::cerr << "Operator_Ext_ConformalSheet: a conformal sheet reaches into the absorbing boundary along "
+						<< "xyz"[d] << " (line " << u.at.pos[d] << " of " << N << ", boundary " << lo << "/" << hi
+						<< " lines): move it inside or enlarge the domain" << std::endl;
+					exit(1);
+				}
+			}
 	const double dT = op->GetTimestep();
 	for (std::vector<Unknown>* v : {&m_Volt, &m_Curr})
 		for (Unknown& u : *v)

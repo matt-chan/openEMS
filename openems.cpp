@@ -1449,7 +1449,7 @@ int openEMS::SetupFDTD()
 		if (CylinderCoords)
 			cerr << "openEMS: conformal sheets need a Cartesian mesh, ignored here" << endl;
 		else
-			FDTD_Op->AddExtension(new Operator_Ext_ConformalSheet(FDTD_Op));
+			FDTD_Op->AddExtension(new Operator_Ext_ConformalSheet(FDTD_Op, (m_Exc->GetCenterFreq()>0) ? m_Exc->GetCenterFreq() : 0.5*m_Exc->GetMaxFreq()));
 	}
 	if (m_CSX->GetQtyPropertyType(CSProperties::CONDUCTINGSHEET)>0)
 		FDTD_Op->AddExtension(new Operator_Ext_ConductingSheet(FDTD_Op, m_Exc->GetMaxFreq()));

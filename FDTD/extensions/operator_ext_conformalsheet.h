@@ -46,8 +46,8 @@ class Engine_Ext_ConformalSheet;
 
   The first part of an element (the one at its first node) lives in the engine's field, the
   second in the engine extension. The engine leaves the elements with a changed update alone
-  (their coefficients 0); the engine extension updates them. The sheet is a perfect conductor:
-  the conductivity and thickness of the property are not used yet.
+  (their coefficients 0); the engine extension updates them.   its loss is the surface resistance 1/(sigma*min(delta, thickness)) at the frequency given (the
+  centre of the excitation), in series with each face part, for the current along the sheet.
 
   The primitives are taken out of the CSX, so no other part of openEMS sees them. The timestep:
   the one of the mesh or, if shorter, 0.85 (OPENEMS_CONFORMAL_DTSAFETY) of the stability limit
@@ -60,7 +60,7 @@ class Operator_Ext_ConformalSheet : public Operator_Extension
 	friend class GPU_Ext_ConformalSheet;
 public:
 	//! Takes the triangles of the conformal sheets of the CSX of \a op out of it
-	Operator_Ext_ConformalSheet(Operator* op);
+	Operator_Ext_ConformalSheet(Operator* op, double freq);
 
 	//! Whether \a prop is a conformal sheet
 	static bool IsConformalSheet(CSProperties* prop);
@@ -90,14 +90,14 @@ public:
 	};
 
 protected:
-	struct Tri {double p[3][3]; double nrm[3]; double bb[6];};
+	struct Tri {double p[3][3]; double nrm[3]; double bb[6]; double Rs;};   //!< Rs: the surface resistance of its sheet at the frequency
 	std::vector<Tri> m_Tri;
 
 	// the cut elements, by their key (n, pos)
-	struct Cut {double t; bool pecLo, pecHi;};   //!< an edge: the crossing at t of its length; parts too short are PEC
+	struct Cut {double t; bool pecLo, pecHi; uint32_t tri;};   //!< an edge: the crossing at t of its length; parts too short are PEC
 	std::unordered_map<uint64_t, Cut> m_CutEdges;
 	std::vector<uint64_t> m_PECEdges;            //!< edges on a sheet
-	struct Split {uint8_t inA[4]; double area[2];};   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
+	struct Split {uint8_t inA[4]; double area[2]; double Rloss;};   //!< Rloss: the sheet's resistance in the loop of each part   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
 	std::unordered_map<uint64_t, Split> m_SplitFaces;
 
 	std::vector<Unknown> m_Volt, m_Curr;   //!< the unknowns of the engine extension

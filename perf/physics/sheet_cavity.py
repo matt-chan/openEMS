@@ -168,6 +168,10 @@ def main():
     path = tempfile.mkdtemp(prefix=f'sheetcav_{a.h}_')
     t, e, hf, nf = run(a.h, a.engine, steps, path, a.wall, a.conformal)
     dt = t[1] - t[0]
+    env = np.abs(e).sum(axis=1)
+    q = len(env) // 10
+    print('field envelope by tenth of the run:', ' '.join(f'{env[i*q:(i+1)*q].max():.2e}' for i in range(10)),
+          f'finite: {bool(np.all(np.isfinite(e)))}, {len(t)} samples to {t[-1]*1e9:.1f} ns', flush=True)
     start = np.searchsorted(t, 0.4e-9)
     dec = max(1, int(1 / (4 * FMAX * dt)))
     fit = []
