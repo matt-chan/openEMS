@@ -531,35 +531,72 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				if (cut(nPP, 1, 0, t)) {++cuts; if (nx<2) {X[nx][0] = du; X[nx][1] = t*dv;} ++nx;}
 				if (cut(nP, 0, 0, t)) {++cuts; if (nx<2) {X[nx][0] = t*du; X[nx][1] = 0;} ++nx;}
 				if (cut(nP, 0, 1, t)) {++cuts; if (nx<2) {X[nx][0] = t*du; X[nx][1] = dv;} ++nx;}
-				if (cuts!=2)
-					continue;
 				const double C[4][2] = {{0, 0}, {du, 0}, {0, dv}, {du, dv}};
+				// corners on a sheet: the sheet may enter the face there (an edge ending on a sheet is not cut)
+				int onSheet[4] = {0, 0, 0, 0}, non = 0;
+				if (cuts<2)
+					for (int i=0; i<4; ++i)
+					{
+						double P[3] = {L[0][p[0]], L[1][p[1]], L[2][p[2]]};
+						P[nP] += C[i][0];
+						P[nPP] += C[i][1];
+						for (uint32_t tt : b.second)
+						{
+							const Tri& T = m_Tri[tt];
+							const double nl = std::sqrt(T.nrm[0]*T.nrm[0]+T.nrm[1]*T.nrm[1]+T.nrm[2]*T.nrm[2]);
+							if (OnTri(P, T.p, T.nrm, 1e-6*std::min(du, dv)*nl))
+							{
+								onSheet[i] = 1;
+								break;
+							}
+						}
+						if (onSheet[i])
+						{
+							if (nx<2)
+							{
+								X[nx][0] = C[i][0];
+								X[nx][1] = C[i][1];
+							}
+							++nx;
+							++non;
+						}
+					}
+				if ((cuts+non!=2) || ((cuts==0) && (non==2) && ((onSheet[0]&&onSheet[3]) || (onSheet[1]&&onSheet[2]))==false))
+					continue;   // not two crossings; or two corners on a sheet along one of the face's edges
 				double s[4];
 				bool degenerate = false;
 				for (int i=0; i<4; ++i)
 				{
 					s[i] = (X[1][0]-X[0][0])*(C[i][1]-X[0][1]) - (X[1][1]-X[0][1])*(C[i][0]-X[0][0]);
-					degenerate |= std::fabs(s[i])<=1e-12*du*dv;
+					if (onSheet[i])
+						s[i] = 0;
+					else
+						degenerate |= std::fabs(s[i])<=1e-12*du*dv;
 				}
 				if (degenerate)
 					continue;
 				Split sp;
+				int ref = 0;
+				while (onSheet[ref])
+					++ref;
 				for (int i=0; i<4; ++i)
-					sp.inA[i] = (s[i]>0)==(s[0]>0);
-				// the cut edges are exactly those with ends in different parts
-				const bool ok = ((sp.inA[0]!=sp.inA[2])==cut(nPP, 0, 0, t)) && ((sp.inA[1]!=sp.inA[3])==cut(nPP, 1, 0, t)) &&
-								((sp.inA[0]!=sp.inA[1])==cut(nP, 0, 0, t)) && ((sp.inA[2]!=sp.inA[3])==cut(nP, 0, 1, t));
+					sp.inA[i] = onSheet[i] ? 2 : ((s[i]>0)==(s[ref]>0));
+				// the cut edges are exactly those with ends in different parts (a corner on the sheet is in neither)
+				auto differ = [&](int a, int bb) {return (sp.inA[a]!=2) && (sp.inA[bb]!=2) && (sp.inA[a]!=sp.inA[bb]);};
+				const bool ok = (differ(0, 2)==cut(nPP, 0, 0, t)) && (differ(1, 3)==cut(nPP, 1, 0, t)) &&
+								(differ(0, 1)==cut(nP, 0, 0, t)) && (differ(2, 3)==cut(nP, 0, 1, t));
 				if (!ok)
 					continue;
+				m_numCornerSplit += (non>0);
 				// the area of part A: the square c0 c1 c3 c2 clipped to the side of c0
 				const int ring[4] = {0, 1, 3, 2};
 				std::vector<std::array<double, 2>> poly;
 				for (int i=0; i<4; ++i)
 				{
 					const int a = ring[i], bb = ring[(i+1)%4];
-					if (sp.inA[a])
+					if (sp.inA[a])   // part A, or on the sheet (its border)
 						poly.push_back({C[a][0], C[a][1]});
-					if (sp.inA[a]!=sp.inA[bb])
+					if (differ(a, bb))
 					{
 						const double w = s[a]/(s[a]-s[bb]);
 						poly.push_back({C[a][0]+w*(C[bb][0]-C[a][0]), C[a][1]+w*(C[bb][1]-C[a][1])});
@@ -585,7 +622,7 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 					ch[nP] = X[1][0]-X[0][0];
 					ch[nPP] = X[1][1]-X[0][1];
 					const double len = std::sqrt(ch[nP]*ch[nP] + ch[nPP]*ch[nPP]);
-					const double nn = std::sqrt(nrm[0]*nrm[0]+nrm[1]*nrm[1]+nrm[2]*nrm[2]);
+					const double nn = std::max(std::sqrt(nrm[0]*nrm[0]+nrm[1]*nrm[1]+nrm[2]*nrm[2]), 1e-300);
 					// t = chord x n_sheet / |chord|, in the sheet across the chord. At the sheet H is tangential and
 					// the chord lies in the face, so the current of the face, H.e_n, is H.t t_n: the EMF along the
 					// chord, Rs*(n_sheet x H).chord = Rs*len*H.t, is Rs*len*H_n/t_n
@@ -789,7 +826,9 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				if (c==m_CutEdges.end())
 				{
 					// uncut: in this part if its first corner is
-					if ((parts==1) || ((sf->second.inA[le[i].cs]!=0)==(part==0)))
+					// its side: its first corner's, or the other's where that is on the sheet
+					const uint8_t sd = (parts==1) ? 0 : ((sf->second.inA[le[i].cs]!=2) ? sf->second.inA[le[i].cs] : sf->second.inA[le[i].ce]);
+					if ((parts==1) || ((sd!=0)==(part==0)))
 						u.row.push_back({engine(le[i].d, q), le[i].sign});
 					continue;
 				}
@@ -1134,6 +1173,7 @@ void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
 {
 	Operator_Extension::ShowStat(ostr);
 	ostr << " Triangles\t\t: " << m_Tri.size() << std::endl;
+	ostr << " Faces split from a corner on a sheet: " << m_numCornerSplit << std::endl;
 	ostr << " Edges, faces partly on a sheet: " << m_PartEdges.size() << ", " << m_PartFaces.size() << std::endl;
 	ostr << " Cut edges, faces\t: " << m_CutEdges.size() << ", " << m_SplitFaces.size() << " (" << m_numClamped << " face parts at the minimum area, "
 		 << m_numPECParts << " edge parts PEC)" << std::endl;

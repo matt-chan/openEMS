@@ -102,12 +102,12 @@ protected:
 	std::unordered_map<uint64_t, uint32_t> m_PartTri;
 	std::unordered_map<uint64_t, double> m_PartFaces;   //!< faces partly on a sheet (in its plane): their free area
 	std::unordered_map<uint64_t, double> m_EdgeLoss;   //!< faces with an edge on a sheet: the sheet's resistance in their loop
-	struct Split {uint8_t inA[4]; double area[2]; double Rloss;};   //!< Rloss: the sheet's resistance in the loop of each part   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
+	struct Split {uint8_t inA[4]; double area[2]; double Rloss;};   //!< inA per corner: 1 in part A, 0 in part B, 2 on the sheet; Rloss: the sheet's resistance in the loop of each part   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
 	std::unordered_map<uint64_t, Split> m_SplitFaces;
 
 	std::vector<Unknown> m_Volt, m_Curr;   //!< the unknowns of the engine extension
 	unsigned int m_numGhost[2] = {0, 0};
-	size_t m_numClamped = 0, m_numPECParts = 0, m_numTouched = 0;
+	size_t m_numClamped = 0, m_numPECParts = 0, m_numTouched = 0, m_numCornerSplit = 0;
 	double m_EMin = 0.02, m_AMin = 0.2;
 	double m_dT0 = 0, m_dTPower = 0;
 

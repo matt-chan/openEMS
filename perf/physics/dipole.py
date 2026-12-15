@@ -92,7 +92,7 @@ def resonance(f, z):
     return None, None
 
 
-def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False):
+def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False, tilt=0.0):
     from CSXCAD import ContinuousStructure
     from openEMS import openEMS
     from common import run_logged, energy_check
@@ -107,12 +107,13 @@ def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False):
     if conformal:
         metal.SetAttributeValue('Conformal', '1')
     if strip and sheet:   # the strip as a conformal sheet of triangles (Operator_Ext_ConformalSheet)
-        cs = CSX.AddConductingSheet('strip', conductivity=5.8e7, thickness=18e-6)
+        cs = CSX.AddConductingSheet('strip', conductivity=float(os.environ.get('DIPOLE_SIGMA', 5.8e7)), thickness=18e-6)
         cs.SetAttributeValue('Conformal', '1')
         for z0, z1 in ((G / 2, HL), (-HL, -G / 2)):
             q = cs.AddPolyhedron(priority=10)
-            for v in ([-strip / 2, 0, z0], [strip / 2, 0, z0], [strip / 2, 0, z1], [-strip / 2, 0, z1]):
-                q.AddVertex(*v)
+            ct, st = np.cos(np.radians(tilt)), np.sin(np.radians(tilt))   # turned about z by tilt: off the mesh planes
+            for x, z in ((-strip / 2, z0), (strip / 2, z0), (strip / 2, z1), (-strip / 2, z1)):
+                q.AddVertex(x * ct, x * st, z)
             q.AddFace([0, 1, 2])
             q.AddFace([0, 2, 3])
     elif strip:   # a flat strip of width W in the plane y = 0 (a mesh line); equivalent to a wire of radius W/4
@@ -149,6 +150,7 @@ def main():
     ap.add_argument('--endcrit', type=float, default=1e-5)
     ap.add_argument('--mom-only', action='store_true')
     ap.add_argument('--sheet', action='store_true', help='the strip as a conformal sheet')
+    ap.add_argument('--tilt', type=float, default=0.0, help='the sheet strip turned about z by this angle (deg)')
     ap.add_argument('--strip', type=float, default=0.0, help='a flat strip of this width (mm) in place of the wire')
     ap.add_argument('--out')
     a = ap.parse_args()
@@ -174,13 +176,13 @@ def main():
               f"resonance {resonance(F, z2)[0]/1e6:.2f} MHz")
         return
 
-    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit, a.strip, a.sheet)
+    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit, a.strip, a.sheet, a.tilt)
     f1, r1 = resonance(F, z)
     err = float(np.max(np.abs(z - zr) / np.abs(zr)))
     res = dict(test='dipole', strip=a.strip, h=a.h, conformal=a.conformal, engine=a.engine, f_res=f1, r_res=r1, f_res_mom=fr, r_res_mom=rr,
                err_f_res=(f1 - fr) / fr if f1 else None, max_rel_err_z=err, **info,
                f=F.tolist(), z_re=np.real(z).tolist(), z_im=np.imag(z).tolist())
-    print(f"dipole{' strip ' + str(a.strip) if a.strip else ''}{' sheet' if a.sheet else ''} h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
+    print(f"dipole{' strip ' + str(a.strip) if a.strip else ''}{' sheet' if a.sheet else ''}{' tilt ' + str(a.tilt) if a.tilt else ''} h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
           f"(MoM {fr/1e6:.2f}, err {res['err_f_res'] if f1 else float('nan'):+.2e}), R {r1 if r1 else float('nan'):.2f} (MoM {rr:.2f}), "
           f"max |dZ|/|Z| {err:.2e}; energy -{info['stability']['decay_db']:.1f} dB{' UNSTABLE' if info['stability']['unstable'] else ''}; {info['cells']/1e6:.2f} Mcells, {info['steps']} steps, dt {info['dt']:.3e}, {info['wall_s']:.0f} s")
     if a.out:
