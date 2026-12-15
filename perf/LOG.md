@@ -34,3 +34,11 @@ Background load during the run: mean 56 %, max 309 % of a core.
 | cylindrical | +4 % | noise (+2 %) | noise |
 
 No case slower. Run: `runs/1215-0029-base-vs-a32.log`.
+
+## 2. Threadgroup shape of the main updates — dropped
+
+`OPENEMS_METAL_TG` variants of one build (c1), 4 cases x S/M, 3 interleaved runs each, against
+the default 32x4 (z x y): 32x8, 32x2, 32x4x2 noise everywhere (32x2 -5 % on ideal S); 64x4
++0..4 %, 256x1 -2..+5 %, both inside the spread on all but one point. Not a measurable win,
+default kept. Background load during the run: up to ~3 cores at times (macOS services).
+Run: `runs/1215-0049-c1-tg.log`.

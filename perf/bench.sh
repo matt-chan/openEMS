@@ -8,9 +8,11 @@ here=$(cd "$(dirname "$0")" && pwd)
 py=$HOME/opt/openEMS-native/venv/bin/python
 dir="$here/runs/$(date +%m%d-%H%M)-$base-vs-$cand"
 mkdir -p "$here/runs"
-"$here/idle.sh" wait "${IDLE_MAX:-100}" "${IDLE_TIMEOUT:-1800}" | tee "$dir.load" || exit 1
+touch "$here/BENCHING"; "$here/idle.sh" wait "${IDLE_MAX:-100}" "${IDLE_TIMEOUT:-1800}" | tee "$dir.load" || { rm -f "$here/BENCHING"; exit 1; }
 "$here/idle.sh" watch "$dir.load" & watcher=$!
-trap 'kill $watcher 2>/dev/null || true' EXIT
+# the lock other work on this Mac honours (no heavy jobs while it exists)
+echo "$$ $(date '+%F %T') $dir" > "$here/BENCHING"
+trap 'kill $watcher 2>/dev/null || true; rm -f "$here/BENCHING"' EXIT
 "$py" "$here/../benchmark/bench.py" run --engine gpu --size S,M,L --repeat 3 \
   --openems "$HOME/opt/oems-$base/bin/openEMS" --label "$base" \
   --openems "$HOME/opt/oems-$cand/bin/openEMS" --label "$cand" \
