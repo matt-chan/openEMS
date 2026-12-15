@@ -134,3 +134,20 @@ probes on the device (to run longer batches) could win at most that; not worth i
 - A/B cache32 vs tg64 (default 64x4, gate PASS identical, `runs/1215-0723-cache32-vs-tg64.log`):
   again 17 of 18 faster (+0.3..+7 %, mean +2 %), dispersive L -0.7 %; two independent runs agree.
   **Kept.** (load not clean: 25 % of samples >2 cores; interleaved A/B, consistent with the first.)
+
+## Final: unmodified master vs perf/m4max (1872793), clean run (4 % of samples >2 cores)
+
+`runs/1215-0818-base-vs-tg64.log`, all probes identical, Engine_Compare identical to the baseline:
+
+| case | S | M | L |
+|---|---|---|---|
+| ideal | +12 % | +10 % | +22 % |
+| pml | +12 % | +5 % | +18 % |
+| inhomogeneous | +16 % | +11 % | +19 % |
+| dispersive | +11 % | +8 % | +17 % |
+| antenna | +16 % | +12 % | +20 % |
+| cylindrical | +40 % | +11 % | +3 % |
+
+Real model (loretta flex helix, 7.1 M cells, 4000 timesteps, whole process, `perf/runs/1215-0830-realcase.txt`):
+master GPU 8.3 s (5150 MC/s) -> perf/m4max GPU 7.7 s (5740 MC/s, +11 %); the multithreaded CPU
+engine the loretta scripts use today (5 threads): 77 s (387 MC/s), 10x slower than either GPU run.

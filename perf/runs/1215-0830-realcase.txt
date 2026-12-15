@@ -1,0 +1,8 @@
+base gpu run 1: rc 0 wall 8.3 s, Speed: 5157.89 MCells/s
+base gpu run 2: rc 0 wall 8.3 s, Speed: 5139.52 MCells/s
+base gpu run 3: rc 0 wall 8.3 s, Speed: 5141.2 MCells/s
+tg64 gpu run 1: rc 0 wall 7.7 s, Speed: 5736.62 MCells/s
+tg64 gpu run 2: rc 0 wall 7.7 s, Speed: 5767.15 MCells/s
+tg64 gpu run 3: rc 0 wall 7.7 s, Speed: 5715.71 MCells/s
+base multithreaded run 1: rc 0 wall 77.1 s, Speed: 386.634 MCells/s
+base multithreaded run 2: rc 0 wall 76.8 s, Speed: 388.135 MCells/s
