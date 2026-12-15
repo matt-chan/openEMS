@@ -28,7 +28,7 @@ from sphere import matrix_pencil
 
 R = 12.0          # mm, near the flex's 13.5 mm
 H = 20.0          # mm
-XC, YC = 0.37, -0.21   # axis offset from a mesh line, in h
+XC, YC = (float(v) for v in os.environ.get("SHEETCAV_OFF", "0.37,-0.21").split(","))   # axis offset from a mesh line, in h
 UNIT = 1e-3
 FMAX = 16e9
 

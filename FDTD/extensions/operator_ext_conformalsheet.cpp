@@ -31,7 +31,6 @@
 #include <algorithm>
 #include <set>
 #include <random>
-#include <array>
 
 static double EnvDouble(const char* name, double def)
 {
@@ -175,32 +174,43 @@ static double SegTri(const double a[3], const double b[3], const double tp[3][3]
 	if ((v<-1e-12) || (u+v>1+1e-12))
 		return -1;
 	const double t = (e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])/det;
-	return ((t>1e-6) && (t<1-1e-6)) ? t : -1;   // an edge that ends on the sheet is not cut
+	return ((t>1e-9) && (t<1-1e-9)) ? t : -1;   // an edge ending on a sheet (on its mesh plane) is not cut; a moved sheet is ~1e-7 of the cell away
 }
 
 // whether point m lies on triangle t (in its plane, inside), with the tolerance tol (drawing units)
-static bool OnTri(const double m[3], const double tp[3][3], const double nrm[3], double tol)
+// the part [lo, hi] of segment a + s*(b-a) within tol of triangle tp (projected on its plane): false if none
+static bool Clip(const double a[3], const double b[3], const double tp[3][3], const double nrm[3], double tol, double& lo, double& hi)
 {
-	double s[3];
-	for (int k=0; k<3; ++k)
-		s[k] = m[k]-tp[0][k];
-	if (std::fabs(s[0]*nrm[0]+s[1]*nrm[1]+s[2]*nrm[2])>tol)
-		return false;
-	// barycentric
-	double e1[3], e2[3];
-	for (int k=0; k<3; ++k)
+	const double len = std::sqrt((b[0]-a[0])*(b[0]-a[0])+(b[1]-a[1])*(b[1]-a[1])+(b[2]-a[2])*(b[2]-a[2]));
+	for (int e=0; e<3 && lo<hi; ++e)
 	{
-		e1[k] = tp[1][k]-tp[0][k];
-		e2[k] = tp[2][k]-tp[0][k];
+		const double* P = tp[e];
+		const double* Q = tp[(e+1)%3];
+		double D[3], in[3];
+		for (int d=0; d<3; ++d)
+			D[d] = Q[d]-P[d];
+		in[0] = nrm[1]*D[2]-nrm[2]*D[1];   // in the plane, toward the triangle
+		in[1] = nrm[2]*D[0]-nrm[0]*D[2];
+		in[2] = nrm[0]*D[1]-nrm[1]*D[0];
+		const double il = std::sqrt(in[0]*in[0]+in[1]*in[1]+in[2]*in[2]);
+		double f0 = 0, f1 = 0;
+		for (int d=0; d<3; ++d)
+		{
+			f0 += (a[d]-P[d])*in[d]/il;
+			f1 += (b[d]-a[d])*in[d]/il;
+		}
+		f0 += tol;   // its border is on it
+		if (std::fabs(f1)<=1e-12*len)
+		{
+			if (f0<0)
+				return false;
+		}
+		else if (f1>0)
+			lo = std::max(lo, -f0/f1);
+		else
+			hi = std::min(hi, -f0/f1);
 	}
-	const double d11 = e1[0]*e1[0]+e1[1]*e1[1]+e1[2]*e1[2], d12 = e1[0]*e2[0]+e1[1]*e2[1]+e1[2]*e2[2];
-	const double d22 = e2[0]*e2[0]+e2[1]*e2[1]+e2[2]*e2[2];
-	const double s1 = s[0]*e1[0]+s[1]*e1[1]+s[2]*e1[2], s2 = s[0]*e2[0]+s[1]*e2[1]+s[2]*e2[2];
-	const double den = d11*d22-d12*d12;
-	if (den<=0)
-		return false;
-	const double u = (d22*s1-d12*s2)/den, v = (d11*s2-d12*s1)/den;
-	return (u>=-1e-9) && (v>=-1e-9) && (u+v<=1+1e-9);
+	return hi>lo;
 }
 
 bool Operator_Ext_ConformalSheet::FindCuts()
@@ -212,6 +222,65 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 		for (unsigned int i=0; i<N[d]; ++i)
 			L[d].push_back(op->GetDiscLine(d, i));
 	auto cellKey = [&](const unsigned int c[3]) {return ((uint64_t)c[0]*N[1] + c[1])*N[2] + c[2];};
+
+	// every sheet either exactly on a mesh plane or in general position: a triangle in a mesh plane's direction
+	// within emin of a cell of one is moved onto it, and with it every vertex as near that plane (sheets that
+	// meet it stay joined), and its vertices as near a mesh line in that plane (its border on the line); all
+	// other coordinates move by a shift far below the cell (and the precision the
+	// geometry is given to), so that no sheet passes exactly through a node, along a line or across the end
+	// of an edge
+	double hmin = 1e300;
+	for (int d=0; d<3; ++d)
+		for (unsigned int i=0; i+1<N[d]; ++i)
+			hmin = std::min(hmin, L[d][i+1]-L[d][i]);
+	const double shift[3] = {0.5377e-6*hmin, 0.7213e-6*hmin, 0.4361e-6*hmin};
+	auto nearest = [&](int m, double c, double& h) {
+		const auto it = std::lower_bound(L[m].begin(), L[m].end(), c);
+		unsigned int i = (unsigned int)(it-L[m].begin());
+		if ((i==N[m]) || ((i>0) && (c-L[m][i-1]<L[m][i]-c)))
+			--i;
+		h = (i+1<N[m]) ? L[m][i+1]-L[m][i] : L[m][i]-L[m][i-1];
+		return i;
+	};
+	std::set<std::pair<int, unsigned int>> planes;
+	for (Tri& T : m_Tri)
+	{
+		T.plane = -1;
+		for (int m=0; m<3; ++m)
+			if (std::fabs(T.nrm[m])>1-1e-9)
+			{
+				double h;
+				const double c = (T.p[0][m]+T.p[1][m]+T.p[2][m])/3;
+				const unsigned int i = nearest(m, c, h);
+				if (std::fabs(c-L[m][i])<=m_EMin*h)
+				{
+					T.plane = m;
+					T.line = i;
+					planes.insert({m, i});
+				}
+			}
+		m_numSnapped += (T.plane>=0);
+	}
+	m_numMoved = m_Tri.size()-m_numSnapped;
+	for (Tri& T : m_Tri)
+	{
+		for (int v=0; v<3; ++v)
+			for (int d=0; d<3; ++d)
+			{
+				double h;
+				const unsigned int i = nearest(d, T.p[v][d], h);
+				// near a plane with a sheet on it; or, for a sheet on a mesh plane, its border near a line in it
+				if ((planes.count({d, i}) || (T.plane>=0)) && (std::fabs(T.p[v][d]-L[d][i])<=m_EMin*h))
+					T.p[v][d] = L[d][i];
+				else
+					T.p[v][d] += shift[d];
+			}
+		for (int d=0; d<3; ++d)
+		{
+			T.bb[2*d] = std::min({T.p[0][d], T.p[1][d], T.p[2][d]});
+			T.bb[2*d+1] = std::max({T.p[0][d], T.p[1][d], T.p[2][d]});
+		}
+	}
 	// the triangles of each cell (by its first node)
 	std::unordered_map<uint64_t, std::vector<uint32_t>> bucket;
 	for (size_t t=0; t<m_Tri.size(); ++t)
@@ -281,119 +350,82 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				}
 				std::sort(tris.begin(), tris.end());
 				tris.erase(std::unique(tris.begin(), tris.end()), tris.end());
-				double A[3] = {L[0][p[0]], L[1][p[1]], L[2][p[2]]}, B[3] = {A[0], A[1], A[2]}, M[3];
+				const double A[3] = {L[0][p[0]], L[1][p[1]], L[2][p[2]]};
+				double B[3] = {A[0], A[1], A[2]};
 				B[n] = L[n][p[n]+1];
-				for (int d=0; d<3; ++d)
-					M[d] = 0.5*(A[d]+B[d]);
-				const double len = B[n]-A[n];
-				bool pec = false;
+				// the sheets the edge lies on: the parts of it on them
+				std::vector<std::pair<double, double>> cover;
+				// the others: where they cross it
 				std::vector<double> ts;
-				std::vector<std::pair<double, double>> cover;   // the parts of the edge on a sheet (in its plane)
-				uint32_t tri = 0, pecTri = 0;
+				uint32_t tri = 0, onTri = 0;
+				const double len = B[n]-A[n];
 				for (uint32_t t : tris)
 				{
 					const Tri& T = m_Tri[t];
-					const double nn = std::sqrt(T.nrm[0]*T.nrm[0]+T.nrm[1]*T.nrm[1]+T.nrm[2]*T.nrm[2]);
-					const double dA = ((A[0]-T.p[0][0])*T.nrm[0]+(A[1]-T.p[0][1])*T.nrm[1]+(A[2]-T.p[0][2])*T.nrm[2])/nn;
-					if ((std::fabs(T.nrm[n])<1e-6*nn) && (std::fabs(dA)<1e-6*len))
+					double dA = 0, dB = 0;
+					for (int d=0; d<3; ++d)
 					{
-						// in the triangle's plane: the part inside it, s in [lo, hi] along A->B
+						dA += (A[d]-T.p[0][d])*T.nrm[d];
+						dB += (B[d]-T.p[0][d])*T.nrm[d];
+					}
+					if ((std::fabs(dA)<=4e-6*hmin) && (std::fabs(dB)<=4e-6*hmin))   // on it, up to the shift
+					{
 						double lo = 0, hi = 1;
-						for (int e=0; e<3 && lo<hi; ++e)
-						{
-							const double* P = T.p[e];
-							const double* Q = T.p[(e+1)%3];
-							double D[3], in[3];
-							for (int d=0; d<3; ++d)
-								D[d] = Q[d]-P[d];
-							in[0] = T.nrm[1]*D[2]-T.nrm[2]*D[1];
-							in[1] = T.nrm[2]*D[0]-T.nrm[0]*D[2];
-							in[2] = T.nrm[0]*D[1]-T.nrm[1]*D[0];
-							const double il = std::sqrt(in[0]*in[0]+in[1]*in[1]+in[2]*in[2]);
-							double f0 = 0, f1 = 0;
-							for (int d=0; d<3; ++d)
-							{
-								f0 += (A[d]-P[d])*in[d]/il;
-								f1 += (B[d]-A[d])*in[d]/il;
-							}
-							f0 += 1e-6*len;   // on the triangle's border counts as on it
-							if (std::fabs(f1)<1e-12*len)
-							{
-								if (f0<0)
-									hi = -1;
-							}
-							else if (f1>0)
-								lo = std::max(lo, -f0/f1);
-							else
-								hi = std::min(hi, -f0/f1);
-						}
-						if (hi>lo)
+						if (Clip(A, B, T.p, T.nrm, 1e-9*len, lo, hi))
 						{
 							cover.push_back({lo, hi});
-							pecTri = t;
+							onTri = t;
 						}
 						continue;
 					}
-					const double s = SegTri(A, B, m_Tri[t].p);
-					if (s<0)
+					const double x = SegTri(A, B, T.p);
+					if (x<0)
 						continue;
-					bool dup = false;
-					for (double x : ts)
-						dup |= std::fabs(x-s)<1e-7;
+					bool dup = false;   // through an edge or a corner shared by triangles
+					for (double y : ts)
+						dup |= std::fabs(x-y)<1e-9;
 					if (!dup)
 					{
-						ts.push_back(s);
+						ts.push_back(x);
 						tri = t;
 					}
 				}
-				double fc = 0;
+				std::sort(cover.begin(), cover.end());
 				std::vector<std::pair<double, double>> merged;
-				if (!cover.empty())
-				{
-					std::sort(cover.begin(), cover.end());
-					merged.push_back(cover[0]);
-					for (size_t i=1; i<cover.size(); ++i)
-					{
-						if (cover[i].first>merged.back().second)
-							merged.push_back(cover[i]);
-						else
-							merged.back().second = std::max(merged.back().second, cover[i].second);
-					}
+				for (const auto& iv : cover)
+					if (merged.empty() || (iv.first>merged.back().second))
+						merged.push_back(iv);
+					else
+						merged.back().second = std::max(merged.back().second, iv.second);
+				auto freeIn = [&](double a, double b) {   // the length of [a, b] off the sheets in the line
+					double f = b-a;
 					for (const auto& iv : merged)
-						fc += iv.second-iv.first;
-					// along the edge (a sheet ending on its line, an edge running along a sheet's border): the
-					// whole edge on it, or partly; the rest of it is free, its capacitance C/(free part)
-					if (fc>=1-m_EMin)
-						pec = true;
-					else if (fc>m_EMin)
+						f -= std::max(0.0, std::min(b, iv.second)-std::max(a, iv.first));
+					return f;
+				};
+				const double fc = 1-freeIn(0, 1);
+				if (fc>=1-m_EMin)
+				{
+					m_PECEdges.push_back(k);
+					m_PECTri.push_back(onTri);
+				}
+				if (ts.empty())
+				{
+					// only sheets in its line: metal, or its free part keeps C/(free part)
+					if ((fc>m_EMin) && (fc<1-m_EMin))
 					{
 						m_PartEdges[k] = 1-fc;
-						m_PartTri[k] = pecTri;
+						m_PartTri[k] = onTri;
 					}
-				}
-				if (pec)
-				{
-					// on a sheet; crossed by another (where two sheets meet), it still splits its faces
-					m_PECEdges.push_back(k);
-					m_PECTri.push_back(pecTri);
-					if (ts.size()==1)
-						m_CutEdges[k] = {ts[0], true, true, tri, 0, 0};
 					continue;
 				}
-				if (ts.size()==1)
-				{
-					// each part's free length: off the sheets that lie in the edge's line (where one meets the
-					// crossing sheet, that part is joined to it)
-					double fLo = ts[0], fHi = 1-ts[0];
-					for (const auto& iv : merged)
-					{
-						fLo -= std::max(0.0, std::min(iv.second, ts[0])-iv.first);
-						fHi -= std::max(0.0, iv.second-std::max(iv.first, ts[0]));
-					}
-					m_CutEdges[k] = {ts[0], fLo<m_EMin, fHi<m_EMin, tri, fLo, fHi};
-				}
-				else if (ts.size()>1)
-					++m_numTouched;
+				// crossed: the part before the first crossing and the one after the last, each C/(its free
+				// length), a part under emin metal; between two crossings it is metal (a sheet on both sides)
+				std::sort(ts.begin(), ts.end());
+				if (ts.size()>1)
+					++m_numMulti;
+				const double fLo = freeIn(0, ts.front()), fHi = freeIn(ts.back(), 1);
+				m_CutEdges[k] = {0.5*(ts.front()+ts.back()), fLo<m_EMin, fHi<m_EMin, tri, fLo, fHi};
 			}
 		}
 	}
@@ -450,8 +482,7 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 			for (uint32_t t : tris)
 			{
 				const Tri& S = m_Tri[t];
-				const double sn = std::sqrt(S.nrm[0]*S.nrm[0]+S.nrm[1]*S.nrm[1]+S.nrm[2]*S.nrm[2]);
-				if ((std::fabs(S.nrm[m])<(1-1e-9)*sn) || (std::fabs(S.p[0][m]-L[m][q[m]])>1e-6*(u1-u0)))
+				if ((S.plane!=m) || (S.line!=q[m]))
 					continue;
 				// clip the square by the triangle's three half-planes
 				std::vector<std::array<double, 2>> poly = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
@@ -541,70 +572,34 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				if (cut(nPP, 1, 0, t)) {++cuts; if (nx<2) {X[nx][0] = du; X[nx][1] = t*dv;} ++nx;}
 				if (cut(nP, 0, 0, t)) {++cuts; if (nx<2) {X[nx][0] = t*du; X[nx][1] = 0;} ++nx;}
 				if (cut(nP, 0, 1, t)) {++cuts; if (nx<2) {X[nx][0] = t*du; X[nx][1] = dv;} ++nx;}
+				if (cuts!=2)
+					continue;   // none; or the sheet ends inside (one: the loop goes round its border); or several sheets
 				const double C[4][2] = {{0, 0}, {du, 0}, {0, dv}, {du, dv}};
-				// corners on a sheet: the sheet may enter the face there (an edge ending on a sheet is not cut)
-				int onSheet[4] = {0, 0, 0, 0}, non = 0;
-				if (cuts<2)
-					for (int i=0; i<4; ++i)
-					{
-						double P[3] = {L[0][p[0]], L[1][p[1]], L[2][p[2]]};
-						P[nP] += C[i][0];
-						P[nPP] += C[i][1];
-						for (uint32_t tt : b.second)
-						{
-							const Tri& T = m_Tri[tt];
-							const double nl = std::sqrt(T.nrm[0]*T.nrm[0]+T.nrm[1]*T.nrm[1]+T.nrm[2]*T.nrm[2]);
-							if (OnTri(P, T.p, T.nrm, 1e-6*std::min(du, dv)*nl))
-							{
-								onSheet[i] = 1;
-								break;
-							}
-						}
-						if (onSheet[i])
-						{
-							if (nx<2)
-							{
-								X[nx][0] = C[i][0];
-								X[nx][1] = C[i][1];
-							}
-							++nx;
-							++non;
-						}
-					}
-				if ((cuts+non!=2) || ((cuts==0) && (non==2) && ((onSheet[0]&&onSheet[3]) || (onSheet[1]&&onSheet[2]))==false))
-					continue;   // not two crossings; or two corners on a sheet along one of the face's edges
 				double s[4];
 				bool degenerate = false;
 				for (int i=0; i<4; ++i)
 				{
 					s[i] = (X[1][0]-X[0][0])*(C[i][1]-X[0][1]) - (X[1][1]-X[0][1])*(C[i][0]-X[0][0]);
-					if (onSheet[i])
-						s[i] = 0;
-					else
-						degenerate |= std::fabs(s[i])<=1e-12*du*dv;
+					degenerate |= std::fabs(s[i])<=1e-12*du*dv;
 				}
 				if (degenerate)
 					continue;
 				Split sp;
-				int ref = 0;
-				while (onSheet[ref])
-					++ref;
 				for (int i=0; i<4; ++i)
-					sp.inA[i] = onSheet[i] ? 2 : ((s[i]>0)==(s[ref]>0));
-				// the cut edges are exactly those with ends in different parts (a corner on the sheet is in neither)
-				auto differ = [&](int a, int bb) {return (sp.inA[a]!=2) && (sp.inA[bb]!=2) && (sp.inA[a]!=sp.inA[bb]);};
+					sp.inA[i] = (s[i]>0)==(s[0]>0);
+				// the cut edges are exactly those with ends in different parts
+				auto differ = [&](int a, int bb) {return sp.inA[a]!=sp.inA[bb];};
 				const bool ok = (differ(0, 2)==cut(nPP, 0, 0, t)) && (differ(1, 3)==cut(nPP, 1, 0, t)) &&
 								(differ(0, 1)==cut(nP, 0, 0, t)) && (differ(2, 3)==cut(nP, 0, 1, t));
 				if (!ok)
 					continue;
-				m_numCornerSplit += (non>0);
 				// the area of part A: the square c0 c1 c3 c2 clipped to the side of c0
 				const int ring[4] = {0, 1, 3, 2};
 				std::vector<std::array<double, 2>> poly;
 				for (int i=0; i<4; ++i)
 				{
 					const int a = ring[i], bb = ring[(i+1)%4];
-					if (sp.inA[a])   // part A, or on the sheet (its border)
+					if (sp.inA[a])
 						poly.push_back({C[a][0], C[a][1]});
 					if (differ(a, bb))
 					{
@@ -836,9 +831,7 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				if (c==m_CutEdges.end())
 				{
 					// uncut: in this part if its first corner is
-					// its side: its first corner's, or the other's where that is on the sheet
-					const uint8_t sd = (parts==1) ? 0 : ((sf->second.inA[le[i].cs]!=2) ? sf->second.inA[le[i].cs] : sf->second.inA[le[i].ce]);
-					if ((parts==1) || ((sd!=0)==(part==0)))
+					if ((parts==1) || ((sf->second.inA[le[i].cs]!=0)==(part==0)))
 						u.row.push_back({engine(le[i].d, q), le[i].sign});
 					continue;
 				}
@@ -1183,7 +1176,7 @@ void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
 {
 	Operator_Extension::ShowStat(ostr);
 	ostr << " Triangles\t\t: " << m_Tri.size() << std::endl;
-	ostr << " Faces split from a corner on a sheet: " << m_numCornerSplit << std::endl;
+	ostr << " Triangles on a mesh plane, moved off\t: " << m_numSnapped << ", " << m_numMoved << std::endl;
 	ostr << " Edges, faces partly on a sheet: " << m_PartEdges.size() << ", " << m_PartFaces.size() << std::endl;
 	ostr << " Cut edges, faces\t: " << m_CutEdges.size() << ", " << m_SplitFaces.size() << " (" << m_numClamped << " face parts at the minimum area, "
 		 << m_numPECParts << " edge parts PEC)" << std::endl;
@@ -1212,8 +1205,8 @@ void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
 			ostr << "  edge partly on a sheet: dir " << n << " at " << m_Op->GetDiscLine(0, p[0]) << " " << m_Op->GetDiscLine(1, p[1])
 				 << " " << m_Op->GetDiscLine(2, p[2]) << ", free " << pe.second << std::endl;
 		}
-	if (m_numTouched)
-		ostr << " Edges crossed twice\t: " << m_numTouched << " (left uncut)" << std::endl;
+	if (m_numMulti)
+		ostr << " Edges crossed more than once: " << m_numMulti << " (metal between the crossings)" << std::endl;
 	if (m_dTPower>0)
 		ostr << " Timestep (s)\t\t: " << m_dTPower << " cut cells, " << m_dT0 << " mesh" << std::endl;
 }
