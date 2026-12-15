@@ -288,13 +288,50 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				const double len = B[n]-A[n];
 				bool pec = false;
 				std::vector<double> ts;
+				std::vector<std::pair<double, double>> cover;   // the parts of the edge on a sheet (in its plane)
 				uint32_t tri = 0, pecTri = 0;
 				for (uint32_t t : tris)
 				{
-					if (OnTri(M, m_Tri[t].p, m_Tri[t].nrm, 1e-6*len) && (std::fabs(m_Tri[t].nrm[n])<1e-6))
+					const Tri& T = m_Tri[t];
+					const double nn = std::sqrt(T.nrm[0]*T.nrm[0]+T.nrm[1]*T.nrm[1]+T.nrm[2]*T.nrm[2]);
+					const double dA = ((A[0]-T.p[0][0])*T.nrm[0]+(A[1]-T.p[0][1])*T.nrm[1]+(A[2]-T.p[0][2])*T.nrm[2])/nn;
+					if ((std::fabs(T.nrm[n])<1e-6*nn) && (std::fabs(dA)<1e-6*len))
 					{
-						pec = true;
-						pecTri = t;
+						// in the triangle's plane: the part inside it, s in [lo, hi] along A->B
+						double lo = 0, hi = 1;
+						for (int e=0; e<3 && lo<hi; ++e)
+						{
+							const double* P = T.p[e];
+							const double* Q = T.p[(e+1)%3];
+							double D[3], in[3];
+							for (int d=0; d<3; ++d)
+								D[d] = Q[d]-P[d];
+							in[0] = T.nrm[1]*D[2]-T.nrm[2]*D[1];
+							in[1] = T.nrm[2]*D[0]-T.nrm[0]*D[2];
+							in[2] = T.nrm[0]*D[1]-T.nrm[1]*D[0];
+							const double il = std::sqrt(in[0]*in[0]+in[1]*in[1]+in[2]*in[2]);
+							double f0 = 0, f1 = 0;
+							for (int d=0; d<3; ++d)
+							{
+								f0 += (A[d]-P[d])*in[d]/il;
+								f1 += (B[d]-A[d])*in[d]/il;
+							}
+							f0 += 1e-6*len;   // on the triangle's border counts as on it
+							if (std::fabs(f1)<1e-12*len)
+							{
+								if (f0<0)
+									hi = -1;
+							}
+							else if (f1>0)
+								lo = std::max(lo, -f0/f1);
+							else
+								hi = std::min(hi, -f0/f1);
+						}
+						if (hi>lo)
+						{
+							cover.push_back({lo, hi});
+							pecTri = t;
+						}
 						continue;
 					}
 					const double s = SegTri(A, B, m_Tri[t].p);
@@ -307,6 +344,31 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 					{
 						ts.push_back(s);
 						tri = t;
+					}
+				}
+				double fc = 0;
+				if (!cover.empty())
+				{
+					std::sort(cover.begin(), cover.end());
+					double a = cover[0].first, b = cover[0].second;
+					for (size_t i=1; i<cover.size(); ++i)
+					{
+						if (cover[i].first>b)
+						{
+							fc += b-a;
+							a = cover[i].first;
+						}
+						b = std::max(b, cover[i].second);
+					}
+					fc += b-a;
+					// along the edge (a sheet ending on its line, an edge running along a sheet's border): the
+					// whole edge on it, or partly; the rest of it is free, its capacitance C/(free part)
+					if (fc>=1-m_EMin)
+						pec = true;
+					else if (fc>m_EMin)
+					{
+						m_PartEdges[k] = 1-fc;
+						m_PartTri[k] = pecTri;
 					}
 				}
 				if (pec)
@@ -323,6 +385,96 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				else if (ts.size()>1)
 					++m_numTouched;
 			}
+		}
+	}
+
+	// faces in the plane of a sheet next to a partly covered edge: their free area (the part off the sheet)
+	for (const auto& pe : m_PartEdges)
+	{
+		const Tri& T = m_Tri[m_PartTri[pe.first]];
+		int d;
+		unsigned int p[3];
+		FromKey(pe.first, d, p);
+		const double nn = std::sqrt(T.nrm[0]*T.nrm[0]+T.nrm[1]*T.nrm[1]+T.nrm[2]*T.nrm[2]);
+		int m = -1;
+		for (int a=0; a<3; ++a)
+			if (std::fabs(T.nrm[a])>(1-1e-9)*nn)
+				m = a;
+		if (m<0)
+			continue;   // an oblique plane: its faces stay as they are
+		const int o = 3-d-m;
+		for (int side=0; side<2; ++side)
+		{
+			unsigned int q[3] = {p[0], p[1], p[2]};
+			if (side==1)
+			{
+				if (q[o]==0)
+					continue;
+				--q[o];
+			}
+			if ((q[o]+1>=N[o]) || (q[d]+1>=N[d]))
+				continue;
+			const uint64_t fk = Key(m, q);
+			if (m_PartFaces.count(fk))
+				continue;
+			// the face's square in (u, v) = (m+1, m+2) and the triangles of the sheet's plane around it
+			const int u = (m+1)%3, v = (m+2)%3;
+			const double u0 = L[u][q[u]], u1 = L[u][q[u]+1], v0 = L[v][q[v]], v1 = L[v][q[v]+1];
+			std::vector<uint32_t> tris;
+			for (int c=0; c<2; ++c)
+			{
+				unsigned int cq[3] = {q[0], q[1], q[2]};
+				if (c==1)
+				{
+					if (cq[m]==0)
+						continue;
+					--cq[m];
+				}
+				auto it = bucket.find(cellKey(cq));
+				if (it!=bucket.end())
+					tris.insert(tris.end(), it->second.begin(), it->second.end());
+			}
+			std::sort(tris.begin(), tris.end());
+			tris.erase(std::unique(tris.begin(), tris.end()), tris.end());
+			double covered = 0;
+			for (uint32_t t : tris)
+			{
+				const Tri& S = m_Tri[t];
+				const double sn = std::sqrt(S.nrm[0]*S.nrm[0]+S.nrm[1]*S.nrm[1]+S.nrm[2]*S.nrm[2]);
+				if ((std::fabs(S.nrm[m])<(1-1e-9)*sn) || (std::fabs(S.p[0][m]-L[m][q[m]])>1e-6*(u1-u0)))
+					continue;
+				// clip the square by the triangle's three half-planes
+				std::vector<std::array<double, 2>> poly = {{u0, v0}, {u1, v0}, {u1, v1}, {u0, v1}};
+				const double sgn = (S.nrm[m]>0) ? 1 : -1;   // (u, v, m) is right-handed: CCW about +m
+				for (int e=0; e<3 && !poly.empty(); ++e)
+				{
+					const double Pu = S.p[e][u], Pv = S.p[e][v];
+					const double Du = S.p[(e+1)%3][u]-Pu, Dv = S.p[(e+1)%3][v]-Pv;
+					auto f = [&](const std::array<double, 2>& X) {return sgn*(Du*(X[1]-Pv) - Dv*(X[0]-Pu));};
+					std::vector<std::array<double, 2>> out;
+					for (size_t i=0; i<poly.size(); ++i)
+					{
+						const auto& X = poly[i];
+						const auto& Y = poly[(i+1)%poly.size()];
+						const double fx = f(X), fy = f(Y);
+						if (fx>=0)
+							out.push_back(X);
+						if ((fx>=0)!=(fy>=0))
+						{
+							const double w = fx/(fx-fy);
+							out.push_back({X[0]+w*(Y[0]-X[0]), X[1]+w*(Y[1]-X[1])});
+						}
+					}
+					poly.swap(out);
+				}
+				double ar = 0;
+				for (size_t i=0; i<poly.size(); ++i)
+					ar += poly[i][0]*poly[(i+1)%poly.size()][1] - poly[(i+1)%poly.size()][0]*poly[i][1];
+				covered += std::fabs(0.5*ar);
+			}
+			const double freeA = 1 - covered/((u1-u0)*(v1-v0));
+			if ((freeA<1-1e-6) && (freeA>1e-6))
+				m_PartFaces[fk] = freeA;
 		}
 	}
 
@@ -486,7 +638,7 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 			}
 		}
 	}
-	return !m_CutEdges.empty() || !m_PECEdges.empty();
+	return !m_CutEdges.empty() || !m_PECEdges.empty() || !m_PartEdges.empty();
 }
 
 void Operator_Ext_ConformalSheet::BuildUnknowns()
@@ -563,10 +715,16 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 			faces.insert(Key(f, q));
 		}
 	}
+	for (const auto& pf : m_PartFaces)
+		if (!m_SplitFaces.count(pf.first))
+			faces.insert(pf.first);
 	std::unordered_map<uint64_t, size_t> currOf, ghostCurrOf;
 	std::set<uint64_t> affectedEdges;
 	for (const auto& ce : m_CutEdges)
 		affectedEdges.insert(ce.first);
+	for (const auto& pe : m_PartEdges)
+		if (!m_CutEdges.count(pe.first))
+			affectedEdges.insert(pe.first);
 	for (uint64_t fk : faces)
 	{
 		int n;
@@ -587,6 +745,19 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				u.at = engine(n, p);
 				u.ec0 = Lv;
 				u.ec1 = Rv;
+				auto pf = m_PartFaces.find(fk);
+				if (pf!=m_PartFaces.end())
+				{
+					// in a sheet's plane, partly on it: H normal to the sheet only in the free part
+					double a = pf->second;
+					if (a<m_AMin)
+					{
+						a = m_AMin;
+						++m_numClamped;
+					}
+					u.ec0 = Lv*a;
+					u.ec1 = Rv*a;
+				}
 				auto el = m_EdgeLoss.find(fk);
 				if (el!=m_EdgeLoss.end())
 				{
@@ -662,6 +833,12 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				continue;
 			FDTD_FLOAT C, G;
 			op->GetECPair(0, n, p, C, G);
+			auto pe = m_PartEdges.find(ek);
+			if (pe!=m_PartEdges.end())
+			{
+				C /= pe->second;
+				G /= pe->second;
+			}
 			voltOf[ek] = m_Volt.size();
 			us.push_back(m_Volt.size());
 			m_Volt.push_back({engine(n, p), 0, 0, C, G, {}});
@@ -704,6 +881,8 @@ double Operator_Ext_ConformalSheet::MaxEigenvalue() const
 {
 	// the circuit near the changed elements: the engine's edges and faces in their box (plus 2 lines), the changed
 	// ones and the ghosts as the unknowns say; the largest eigenvalue of C^-1 K^T L^-1 K by power iteration
+	if (m_Volt.empty() && m_Curr.empty())
+		return 0;   // nothing changed but PEC edges and loss: the mesh's timestep holds
 	Operator* op = m_Op;
 	const unsigned int* N = op->numLines;
 	unsigned int lo[3] = {N[0], N[1], N[2]}, hi[3] = {0, 0, 0};
@@ -955,6 +1134,7 @@ void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
 {
 	Operator_Extension::ShowStat(ostr);
 	ostr << " Triangles\t\t: " << m_Tri.size() << std::endl;
+	ostr << " Edges, faces partly on a sheet: " << m_PartEdges.size() << ", " << m_PartFaces.size() << std::endl;
 	ostr << " Cut edges, faces\t: " << m_CutEdges.size() << ", " << m_SplitFaces.size() << " (" << m_numClamped << " face parts at the minimum area, "
 		 << m_numPECParts << " edge parts PEC)" << std::endl;
 	ostr << " Edges on a sheet\t: " << m_PECEdges.size() << std::endl;

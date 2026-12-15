@@ -92,7 +92,7 @@ def resonance(f, z):
     return None, None
 
 
-def run_fdtd(h, conformal, engine, endcrit):
+def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False):
     from CSXCAD import ContinuousStructure
     from openEMS import openEMS
     from common import run_logged, energy_check
@@ -106,8 +106,21 @@ def run_fdtd(h, conformal, engine, endcrit):
     metal = CSX.AddMetal('wire')
     if conformal:
         metal.SetAttributeValue('Conformal', '1')
-    metal.AddCylinder([0, 0, G / 2], [0, 0, HL], A, priority=10)
-    metal.AddCylinder([0, 0, -HL], [0, 0, -G / 2], A, priority=10)
+    if strip and sheet:   # the strip as a conformal sheet of triangles (Operator_Ext_ConformalSheet)
+        cs = CSX.AddConductingSheet('strip', conductivity=5.8e7, thickness=18e-6)
+        cs.SetAttributeValue('Conformal', '1')
+        for z0, z1 in ((G / 2, HL), (-HL, -G / 2)):
+            q = cs.AddPolyhedron(priority=10)
+            for v in ([-strip / 2, 0, z0], [strip / 2, 0, z0], [strip / 2, 0, z1], [-strip / 2, 0, z1]):
+                q.AddVertex(*v)
+            q.AddFace([0, 1, 2])
+            q.AddFace([0, 2, 3])
+    elif strip:   # a flat strip of width W in the plane y = 0 (a mesh line); equivalent to a wire of radius W/4
+        for z0, z1 in ((G / 2, HL), (-HL, -G / 2)):
+            metal.AddBox([-strip / 2, 0, z0], [strip / 2, 0, z1], priority=10)
+    else:
+        metal.AddCylinder([0, 0, G / 2], [0, 0, HL], A, priority=10)
+        metal.AddCylinder([0, 0, -HL], [0, 0, -G / 2], A, priority=10)
     port = FDTD.AddLumpedPort(1, 50, [0, 0, -G / 2], [0, 0, G / 2], 'z', 1.0, priority=20)
     far = 150.0
     fine = A + 1.0
@@ -135,13 +148,19 @@ def main():
     ap.add_argument('--engine', default='gpu')
     ap.add_argument('--endcrit', type=float, default=1e-5)
     ap.add_argument('--mom-only', action='store_true')
+    ap.add_argument('--sheet', action='store_true', help='the strip as a conformal sheet')
+    ap.add_argument('--strip', type=float, default=0.0, help='a flat strip of this width (mm) in place of the wire')
     ap.add_argument('--out')
     a = ap.parse_args()
     if a.out:
         a.out = os.path.abspath(a.out)
 
+    global A
     here = os.path.dirname(os.path.abspath(__file__))
     ref_file = os.path.join(here, 'runs', 'dipole_mom.npz')
+    if a.strip:
+        A = a.strip / 4
+        ref_file = os.path.join(here, 'runs', f'dipole_mom_a{A:.4f}.npz')
     if os.path.exists(ref_file):
         zr = np.load(ref_file)['z']
     else:
@@ -155,13 +174,13 @@ def main():
               f"resonance {resonance(F, z2)[0]/1e6:.2f} MHz")
         return
 
-    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit)
+    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit, a.strip, a.sheet)
     f1, r1 = resonance(F, z)
     err = float(np.max(np.abs(z - zr) / np.abs(zr)))
-    res = dict(test='dipole', h=a.h, conformal=a.conformal, engine=a.engine, f_res=f1, r_res=r1, f_res_mom=fr, r_res_mom=rr,
+    res = dict(test='dipole', strip=a.strip, h=a.h, conformal=a.conformal, engine=a.engine, f_res=f1, r_res=r1, f_res_mom=fr, r_res_mom=rr,
                err_f_res=(f1 - fr) / fr if f1 else None, max_rel_err_z=err, **info,
                f=F.tolist(), z_re=np.real(z).tolist(), z_im=np.imag(z).tolist())
-    print(f"dipole h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
+    print(f"dipole{' strip ' + str(a.strip) if a.strip else ''}{' sheet' if a.sheet else ''} h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
           f"(MoM {fr/1e6:.2f}, err {res['err_f_res'] if f1 else float('nan'):+.2e}), R {r1 if r1 else float('nan'):.2f} (MoM {rr:.2f}), "
           f"max |dZ|/|Z| {err:.2e}; energy -{info['stability']['decay_db']:.1f} dB{' UNSTABLE' if info['stability']['unstable'] else ''}; {info['cells']/1e6:.2f} Mcells, {info['steps']} steps, dt {info['dt']:.3e}, {info['wall_s']:.0f} s")
     if a.out:

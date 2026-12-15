@@ -98,6 +98,9 @@ protected:
 	std::unordered_map<uint64_t, Cut> m_CutEdges;
 	std::vector<uint64_t> m_PECEdges;            //!< edges on a sheet
 	std::vector<uint32_t> m_PECTri;              //!< and a triangle they lie on
+	std::unordered_map<uint64_t, double> m_PartEdges;   //!< edges partly on a sheet (in its plane): their free part
+	std::unordered_map<uint64_t, uint32_t> m_PartTri;
+	std::unordered_map<uint64_t, double> m_PartFaces;   //!< faces partly on a sheet (in its plane): their free area
 	std::unordered_map<uint64_t, double> m_EdgeLoss;   //!< faces with an edge on a sheet: the sheet's resistance in their loop
 	struct Split {uint8_t inA[4]; double area[2]; double Rloss;};   //!< Rloss: the sheet's resistance in the loop of each part   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
 	std::unordered_map<uint64_t, Split> m_SplitFaces;
