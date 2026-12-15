@@ -44,6 +44,8 @@
 #include "extensions/operator_ext_lorentzmaterial.h"
 #include "extensions/engine_ext_debyematerial.h"
 #include "extensions/operator_ext_debyematerial.h"
+#include "extensions/engine_ext_conformalsheet.h"
+#include "extensions/operator_ext_conformalsheet.h"
 
 #include <functional>
 #include <map>
@@ -746,6 +748,94 @@ protected:
 	std::vector<Order> m_Orders[2];   //!< of the voltages, of the currents
 };
 
+/***************************************************************************************************/
+
+//! Engine_Ext_ConformalSheet on the device: the voltage and the current unknowns, each a point list with its reads
+class GPU_Ext_ConformalSheet : public GPU_Extension
+{
+public:
+	GPU_Ext_ConformalSheet(Operator_Ext_ConformalSheet* op, GPU_Backend* b, const unsigned int numLines[3]) : m_B(b)
+	{
+		const uint64_t ghostBit = ((uint64_t)1)<<63;
+		auto flatOf = [&](const Operator_Ext_ConformalSheet::Ref& r) {
+			return (r.ghost>=0) ? (ghostBit | (uint64_t)r.ghost) : FlatIndex(numLines, r.n, r.pos[0], r.pos[1], r.pos[2]);
+		};
+		const std::vector<float> zeroV(std::max<unsigned int>(op->m_numGhost[0], 1), 0.0f), zeroI(std::max<unsigned int>(op->m_numGhost[1], 1), 0.0f);
+		m_Ghost[0] = Upload(m_B, zeroV);
+		m_Ghost[1] = Upload(m_B, zeroI);
+		for (int c=0; c<2; ++c)
+		{
+			const std::vector<Operator_Ext_ConformalSheet::Unknown>& U = c ? op->m_Curr : op->m_Volt;
+			std::vector<uint64_t> pos(U.size()), at(U.size());
+			for (size_t n=0; n<U.size(); ++n)
+			{
+				const Operator_Ext_ConformalSheet::Ref& r = U[n].at;
+				pos[n] = FlatIndex(numLines, r.n, r.pos[0], r.pos[1], r.pos[2]);
+				at[n] = flatOf(r);
+				if (r.ghost<0)
+					AddNodes(m_Nodes[c], std::vector<uint64_t>(1, pos[n]), numLines);
+				if (c==0)   // the currents the voltages read, for the fused step
+					for (const auto& e : U[n].row)
+						if (e.first.ghost<0)
+							AddNodes(m_Nodes[1], std::vector<uint64_t>(1, flatOf(e.first)), numLines);
+			}
+			m_List[c].Init(m_B, numLines, pos);
+			std::vector<float> self(U.size()), curl(U.size());
+			std::vector<uint32_t> start(1, 0);
+			std::vector<uint64_t> ref;
+			std::vector<float> sign;
+			for (size_t k=0; k<U.size(); ++k)
+			{
+				const Operator_Ext_ConformalSheet::Unknown& u = U[m_List[c].Order()[k]];
+				self[k] = u.self;
+				curl[k] = u.curl;
+				for (const auto& e : u.row)
+				{
+					ref.push_back(flatOf(e.first));
+					sign.push_back((float)e.second);
+				}
+				start.push_back((uint32_t)ref.size());
+			}
+			Op_SplitCell& o = m_Op[c];
+			std::memset(&o, 0, sizeof(o));
+			o.at = Upload(m_B, m_List[c].Sorted(at));
+			o.self = Upload(m_B, self);
+			o.curl = Upload(m_B, curl);
+			o.old = Upload(m_B, std::vector<float>(std::max<size_t>(U.size(), 1), 0.0f));
+			o.rowStart = Upload(m_B, start);
+			o.ref = Upload(m_B, ref);
+			o.sign = Upload(m_B, sign);
+			o.ghost = m_Ghost[c];
+			o.srcGhost = m_Ghost[1-c];
+		}
+	}
+
+	virtual void Hook(bool currents, GPU_Hook h, const Engine_Box& box, unsigned int)
+	{
+		if (h==GPU_APPLY)
+			return;
+		const int c = currents ? 1 : 0;
+		Op_SplitCell& o = m_Op[c];
+		o.field = m_B->DeviceField(currents);
+		o.src = m_B->DeviceField(!currents);
+		o.mode = (h==GPU_PRE) ? 0 : 1;
+		m_List[c].Run(GPU_OP_SPLITCELL, &o, box, false);
+	}
+	virtual bool MidStepNodes(std::vector<uint64_t>& volt, std::vector<uint64_t>& curr) const
+	{
+		volt.insert(volt.end(), m_Nodes[0].begin(), m_Nodes[0].end());
+		curr.insert(curr.end(), m_Nodes[1].begin(), m_Nodes[1].end());
+		return true;
+	}
+
+protected:
+	GPU_Backend* m_B;
+	GPU_PointList m_List[2];          //!< the voltage and the current unknowns
+	Op_SplitCell m_Op[2];
+	float* m_Ghost[2];
+	std::vector<uint64_t> m_Nodes[2];   //!< the nodes of the voltages the post hook writes; of the currents the hooks read or write
+};
+
 GPU_Extension* GPU_CreateExtension(Engine_Extension* eng_ext, GPU_Backend* backend, const unsigned int numLines[3])
 {
 	if (dynamic_cast<Engine_Ext_Excitation*>(eng_ext))
@@ -775,6 +865,9 @@ GPU_Extension* GPU_CreateExtension(Engine_Extension* eng_ext, GPU_Backend* backe
 	if (dynamic_cast<Engine_Ext_DebyeMaterial*>(eng_ext))
 		if (Operator_Ext_DebyeMaterial* op = dynamic_cast<Operator_Ext_DebyeMaterial*>(eng_ext->GetOperatorExtension()))
 			return new GPU_Ext_Dispersive(op, backend, numLines);
+	if (dynamic_cast<Engine_Ext_ConformalSheet*>(eng_ext))
+		if (Operator_Ext_ConformalSheet* op = dynamic_cast<Operator_Ext_ConformalSheet*>(eng_ext->GetOperatorExtension()))
+			return new GPU_Ext_ConformalSheet(op, backend, numLines);
 	return NULL;
 }
 

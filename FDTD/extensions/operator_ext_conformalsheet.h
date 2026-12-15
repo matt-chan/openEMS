@@ -57,6 +57,7 @@ class Engine_Ext_ConformalSheet;
 class Operator_Ext_ConformalSheet : public Operator_Extension
 {
 	friend class Engine_Ext_ConformalSheet;
+	friend class GPU_Ext_ConformalSheet;
 public:
 	//! Takes the triangles of the conformal sheets of the CSX of \a op out of it
 	Operator_Ext_ConformalSheet(Operator* op);

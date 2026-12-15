@@ -344,6 +344,46 @@ struct Op_Dispersive
 	}
 };
 
+//! The elements a conformal sheet cuts (Engine_Ext_ConformalSheet): per unknown, mode 0 (pre) keep its value,
+//! 1 (post) new = self*old + curl*sum(sign*read), the reads in the other field or its ghosts (bit 63 of an index: a ghost)
+struct Op_SplitCell
+{
+	CM_GLOBAL float* field;            //!< the engine field updated (voltages or currents)
+	CM_GLOBAL float* ghost;            //!< the extension's second parts of the same kind
+	CM_GLOBAL const float* src;        //!< the engine field read (the other kind)
+	CM_GLOBAL const float* srcGhost;
+	CM_GLOBAL const uint64_t* at;
+	CM_GLOBAL const float* self;
+	CM_GLOBAL const float* curl;
+	CM_GLOBAL float* old;
+	CM_GLOBAL const uint32_t* rowStart;   //!< the reads of point n: [rowStart[n], rowStart[n+1])
+	CM_GLOBAL const uint64_t* ref;
+	CM_GLOBAL const float* sign;
+	int32_t mode;
+
+	CM_FN void operator()(uint64_t n) const
+	{
+		const uint64_t ghostBit = ((uint64_t)1)<<63;
+		const uint64_t a = at[n];
+		if (mode==0)
+		{
+			old[n] = (a & ghostBit) ? ghost[a & ~ghostBit] : field[a];
+			return;
+		}
+		float sum = 0.0f;
+		for (uint32_t k=rowStart[n]; k<rowStart[n+1]; ++k)
+		{
+			const uint64_t r = ref[k];
+			sum += sign[k]*((r & ghostBit) ? srcGhost[r & ~ghostBit] : src[r]);
+		}
+		const float v = self[n]*old[n] + curl[n]*sum;
+		if (a & ghostBit)
+			ghost[a & ~ghostBit] = v;
+		else
+			field[a] = v;
+	}
+};
+
 //! Every point operation as X(kind, struct, kernel): its GPU_PointOp (gpu_backend.h), its struct and the name of its kernels.
 //! The backends expand the list to their launches (GPU_Backend::RunPoints()), so a new operation goes here and into
 //! GPU_PointOp only
@@ -355,6 +395,7 @@ struct Op_Dispersive
 	X(GPU_OP_STEADY_STATE, Op_SteadyState, op_steady_state) \
 	X(GPU_OP_CYLINDER,     Op_Cylinder,    op_cylinder) \
 	X(GPU_OP_MULTIGRID,    Op_MultiGrid,   op_multigrid) \
-	X(GPU_OP_DISPERSIVE,   Op_Dispersive,  op_dispersive)
+	X(GPU_OP_DISPERSIVE,   Op_Dispersive,  op_dispersive) \
+	X(GPU_OP_SPLITCELL,    Op_SplitCell,   op_splitcell)
 
 #endif // FDTD_KERNELS_EXT_OPS_H

@@ -36,8 +36,7 @@ void Engine_Ext_ConformalSheet::Pre(bool curr)
 {
 	const std::vector<Operator_Ext_ConformalSheet::Unknown>& U = curr ? m_Op_Sheet->m_Curr : m_Op_Sheet->m_Volt;
 	for (size_t i=0; i<U.size(); ++i)
-		if (U[i].at.ghost<0)
-			m_Old[i] = Read(U[i].at, curr);
+		m_Old[i] = Read(U[i].at, curr);
 }
 
 void Engine_Ext_ConformalSheet::Post(bool curr)
@@ -47,11 +46,11 @@ void Engine_Ext_ConformalSheet::Post(bool curr)
 	for (size_t i=0; i<U.size(); ++i)
 	{
 		const Operator_Ext_ConformalSheet::Unknown& u = U[i];
-		double sum = 0;
+		// in single precision and this order, as the device (Op_SplitCell)
+		FDTD_FLOAT sum = 0;
 		for (const auto& e : u.row)
-			sum += e.second*Read(e.first, !curr);
-		const FDTD_FLOAT old = (u.at.ghost<0) ? m_Old[i] : Read(u.at, curr);
-		const FDTD_FLOAT v = u.self*old + u.curl*(FDTD_FLOAT)sum;
+			sum += (FDTD_FLOAT)e.second*Read(e.first, !curr);
+		const FDTD_FLOAT v = u.self*m_Old[i] + u.curl*sum;
 		if (u.at.ghost>=0)
 			(curr ? m_GhostI : m_GhostV)[u.at.ghost] = v;
 		else if (curr)
