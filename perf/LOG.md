@@ -114,3 +114,11 @@ Engine_Compare (fp16): excitation fields off by up to 10 %. The update adds a sm
 the stored value every timestep; with 8-11 bit mantissas the increments are rounded away
 (stagnation), so the error is 10-100x the mesh's own. A 16-bit layout would need a 32-bit
 accumulator per node (no saving) or a reformulation; dropped.
+
+## Reruns
+
+- c1 vs cache32 again (`runs/1215-0434-c1-vs-cache32.log`, 6 % of samples >2 cores, near the
+  5 % limit): L +12..+16 % (cylindrical noise), M +5..+8 % on four, cylindrical S +25 %: the same
+  as the first run. Tile sizing confirmed.
+- Threadgroup 32x8: noise everywhere again. 64x4: +8 % ideal L, +3 % antenna L, else noise, never
+  slower (`runs/1215-0445-cache32-tg2.log`); focused rerun on all six cases with 5 repeats follows.
