@@ -122,3 +122,15 @@ accumulator per node (no saving) or a reformulation; dropped.
   as the first run. Tile sizing confirmed.
 - Threadgroup 32x8: noise everywhere again. 64x4: +8 % ideal L, +3 % antenna L, else noise, never
   slower (`runs/1215-0445-cache32-tg2.log`); focused rerun on all six cases with 5 repeats follows.
+- Threadgroup 64x4, focused (5 repeats, all six cases, `runs/1215-0623-cache32-tg64.log`):
+  +0..+7 %, 17 of 18 above 1.0, none below (each within its spread): a small systematic gain;
+  made the default (two SIMD groups wide), gated and A/B'd as `tg64`.
+
+## Profile of the real model (loretta flex helix, 7.1 M cells, 4000 timesteps)
+
+`perf/profile.sh cache32 perf/cases/loretta_flex.xml`: steady state 96.2 % GPU busy, 21 ms per
+batch, gaps median 0.24 ms. Probes and dumps cost ~4 %, the same as on the benchmarks: sampling the
+probes on the device (to run longer batches) could win at most that; not worth its size now.
+- A/B cache32 vs tg64 (default 64x4, gate PASS identical, `runs/1215-0723-cache32-vs-tg64.log`):
+  again 17 of 18 faster (+0.3..+7 %, mean +2 %), dispersive L -0.7 %; two independent runs agree.
+  **Kept.** (load not clean: 25 % of samples >2 cores; interleaved A/B, consistent with the first.)

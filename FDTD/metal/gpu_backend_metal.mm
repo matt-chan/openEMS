@@ -162,7 +162,9 @@ void GPU_Backend_Metal::Impl::Dispatch(id<MTLComputePipelineState> pso, size_t n
 	id<MTLComputeCommandEncoder> enc = Encoder();
 	[enc memoryBarrierWithScope:MTLBarrierScopeBuffers];
 	// wide in the first dimension: the callers pass z first, which is contiguous in ArrayNIJK
-	NSUInteger w = pso.threadExecutionWidth;
+	// two SIMD groups wide, 4 lines high: +1..3 % over one SIMD group on all models of benchmark/bench.py
+	// on an M4 Max (17 of 18 faster, none slower), see perf/LOG.md
+	NSUInteger w = std::min<NSUInteger>(2*pso.threadExecutionWidth, pso.maxTotalThreadsPerThreadgroup);
 	NSUInteger h = std::max<NSUInteger>(1, std::min<NSUInteger>(4, pso.maxTotalThreadsPerThreadgroup / w));
 	NSUInteger dk = 1;
 	if (ctx->tg[0])   // OPENEMS_METAL_TG, for measurements
