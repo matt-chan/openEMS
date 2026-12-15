@@ -174,7 +174,7 @@ def main():
           f'finite: {bool(np.all(np.isfinite(e)))}, {len(t)} samples to {t[-1]*1e9:.1f} ns', flush=True)
     start = np.searchsorted(t, 0.4e-9)
     dec = max(1, int(1 / (4 * FMAX * dt)))
-    fit = []
+    fit, qs = [], []
     for x in (e[start::dec].sum(axis=1)[:4000], hf[start::dec].sum(axis=1)[:4000]):
         x = x - x.mean()
         x = x / np.max(np.abs(x))
@@ -184,18 +184,27 @@ def main():
         amp = np.abs(np.linalg.lstsq(V, x, rcond=None)[0])
         keep = (amp > 1e-3 * amp.max()) & (fz.real > 1e9) & (np.abs(fz.imag) < 0.01 * np.abs(fz.real))
         fit += list(np.abs(fz.real[keep]))
+        qs += list(np.abs(fz.real[keep]) / (2 * np.maximum(np.abs(fz.imag[keep]), 1e-30)))
     fit = np.array(fit)
+    qs = np.array(qs)
     rows = []
     for name, f_ana in ml:
-        f_fit = fit[np.argmin(np.abs(fit - f_ana))]
-        rows.append(dict(mode=name, f_analytic=f_ana, f_fdtd=float(f_fit), err=float((f_fit - f_ana) / f_ana)))
+        i = np.argmin(np.abs(fit - f_ana))
+        f_fit = fit[i]
+        rows.append(dict(mode=name, f_analytic=f_ana, f_fdtd=float(f_fit), err=float((f_fit - f_ana) / f_ana), Q=float(qs[i])))
+    # copper Q of TM010 (Pozar): x01*eta/(2*Rs*(1 + R/H)), Rs at the mode's frequency
+    f0 = ml[0][1]
+    Rs = np.sqrt(np.pi * f0 * 4e-7 * np.pi / 5.8e7)
+    q010 = 2.40483 * 376.73 / (2 * Rs * (1 + R / H))
     res = dict(test='sheet_cavity', h=a.h, R=R, H=H, wall=a.wall, conformal=a.conformal, engine=a.engine,
                facets=nf, modes=rows, max_err=max(abs(r['err']) for r in rows),
                rms_err=float(np.sqrt(np.mean([r['err'] ** 2 for r in rows]))))
     print(f"sheet cavity h={a.h} {a.wall}{' conformal' if a.conformal else ''}: {len(rows)} modes, "
           f"max |err| {res['max_err']:.2e}, rms {res['rms_err']:.2e}")
     for r in rows:
-        print(f"  {r['mode']:7s} {r['f_fdtd']/1e9:.4f} GHz  analytic {r['f_analytic']/1e9:.4f}  err {r['err']:+.2e}")
+        print(f"  {r['mode']:7s} {r['f_fdtd']/1e9:.4f} GHz  analytic {r['f_analytic']/1e9:.4f}  err {r['err']:+.2e}  Q {r['Q']:.0f}")
+    print(f"  TM010 copper Q analytic {q010:.0f}, FDTD {rows[0]['Q']:.0f} ({rows[0]['Q']/q010 - 1:+.1%})")
+    res['Q010'] = dict(analytic=float(q010), fdtd=rows[0]['Q'])
     if a.out:
         with open(a.out, 'w') as f:
             json.dump(res, f, indent=1)

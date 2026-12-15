@@ -97,6 +97,8 @@ protected:
 	struct Cut {double t; bool pecLo, pecHi; uint32_t tri;};   //!< an edge: the crossing at t of its length; parts too short are PEC
 	std::unordered_map<uint64_t, Cut> m_CutEdges;
 	std::vector<uint64_t> m_PECEdges;            //!< edges on a sheet
+	std::vector<uint32_t> m_PECTri;              //!< and a triangle they lie on
+	std::unordered_map<uint64_t, double> m_EdgeLoss;   //!< faces with an edge on a sheet: the sheet's resistance in their loop
 	struct Split {uint8_t inA[4]; double area[2]; double Rloss;};   //!< Rloss: the sheet's resistance in the loop of each part   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
 	std::unordered_map<uint64_t, Split> m_SplitFaces;
 

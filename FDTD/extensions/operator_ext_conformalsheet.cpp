@@ -284,12 +284,13 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				const double len = B[n]-A[n];
 				bool pec = false;
 				std::vector<double> ts;
-				uint32_t tri = 0;
+				uint32_t tri = 0, pecTri = 0;
 				for (uint32_t t : tris)
 				{
 					if (OnTri(M, m_Tri[t].p, m_Tri[t].nrm, 1e-6*len) && (std::fabs(m_Tri[t].nrm[n])<1e-6))
 					{
 						pec = true;
+						pecTri = t;
 						continue;
 					}
 					const double s = SegTri(A, B, m_Tri[t].p);
@@ -308,6 +309,7 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 				{
 					// on a sheet; crossed by another (where two sheets meet), it still splits its faces
 					m_PECEdges.push_back(k);
+					m_PECTri.push_back(pecTri);
 					if (ts.size()==1)
 						m_CutEdges[k] = {ts[0], true, true, tri};
 					continue;
@@ -428,15 +430,57 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 					ch[nPP] = X[1][1]-X[0][1];
 					const double len = std::sqrt(ch[nP]*ch[nP] + ch[nPP]*ch[nPP]);
 					const double nn = std::sqrt(nrm[0]*nrm[0]+nrm[1]*nrm[1]+nrm[2]*nrm[2]);
-					// (chord x n_sheet) . e_n / |chord|
-					const double cx = (ch[(n+1)%3]*nrm[(n+2)%3] - ch[(n+2)%3]*nrm[(n+1)%3])/(len*nn);
+					// t = chord x n_sheet / |chord|, in the sheet across the chord. At the sheet H is tangential and
+					// the chord lies in the face, so the current of the face, H.e_n, is H.t t_n: the EMF along the
+					// chord, Rs*(n_sheet x H).chord = Rs*len*H.t, is Rs*len*H_n/t_n
+					const double cx = std::max(std::fabs((ch[(n+1)%3]*nrm[(n+2)%3] - ch[(n+2)%3]*nrm[(n+1)%3])/(len*nn)), 0.2);
 					// the dual length along n
 					const double d0 = (p[n]>0) ? L[n][p[n]]-L[n][p[n]-1] : L[n][p[n]+1]-L[n][p[n]];
 					const double d1 = (p[n]+1<N[n]) ? L[n][p[n]+1]-L[n][p[n]] : d0;
-					sp.Rloss = Rs*len*std::fabs(cx)/(0.5*(d0+d1));
+					sp.Rloss = Rs*len/(cx*0.5*(d0+d1));
 				}
 				m_SplitFaces[k] = sp;
 			}
+	}
+
+	// the loss of a sheet on the grid lines: a face with an edge on it has the sheet in its loop, the
+	// EMF along the edge Rs*len*H.t with t = e_d x n_sheet, as for a chord above
+	for (size_t i=0; i<m_PECEdges.size(); ++i)
+	{
+		const Tri& T = m_Tri[m_PECTri[i]];
+		if (T.Rs<=0)
+			continue;
+		int d;
+		unsigned int p[3];
+		FromKey(m_PECEdges[i], d, p);
+		const double nn = std::sqrt(T.nrm[0]*T.nrm[0]+T.nrm[1]*T.nrm[1]+T.nrm[2]*T.nrm[2]);
+		const double len = L[d][p[d]+1]-L[d][p[d]];
+		for (int n=0; n<3; ++n)
+		{
+			if (n==d)
+				continue;
+			const int m = 3-d-n;
+			// (e_d x n_sheet)_n = +-n_sheet_m
+			const double tn = std::fabs(T.nrm[m])/nn;
+			if (tn<0.2)
+				continue;   // the sheet is (nearly) in the plane of these faces
+			const double d0 = (p[n]>0) ? L[n][p[n]]-L[n][p[n]-1] : L[n][p[n]+1]-L[n][p[n]];
+			const double d1 = (p[n]+1<N[n]) ? L[n][p[n]+1]-L[n][p[n]] : d0;
+			const double R = T.Rs*len/(tn*0.5*(d0+d1));
+			for (int side=0; side<2; ++side)
+			{
+				unsigned int q[3] = {p[0], p[1], p[2]};
+				if (side==1)
+				{
+					if (q[m]==0)
+						continue;
+					--q[m];
+				}
+				if ((q[m]+1>=N[m]) || (q[d]+1>=N[d]))
+					continue;
+				m_EdgeLoss[Key(n, q)] += R;
+			}
+		}
 	}
 	return !m_CutEdges.empty() || !m_PECEdges.empty();
 }
@@ -539,6 +583,12 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				u.at = engine(n, p);
 				u.ec0 = Lv;
 				u.ec1 = Rv;
+				auto el = m_EdgeLoss.find(fk);
+				if (el!=m_EdgeLoss.end())
+				{
+					u.ec1 += el->second;
+					m_EdgeLoss.erase(el);   // done here; the rest are the engine's
+				}
 			}
 			else
 			{
@@ -850,6 +900,20 @@ bool Operator_Ext_ConformalSheet::BuildExtension()
 	for (std::vector<Unknown>* v : {&m_Volt, &m_Curr})
 		for (Unknown& u : *v)
 			Coeffs_FromEC(u.ec0, u.ec1, dT, u.self, u.curl);
+	// the sheet's loss in faces the engine keeps
+	for (const auto& el : m_EdgeLoss)
+	{
+		int n;
+		unsigned int p[3];
+		FromKey(el.first, n, p);
+		FDTD_FLOAT Lv, Rv, ii, iv;
+		op->GetECPair(1, n, p, Lv, Rv);
+		if (Lv<=0)
+			continue;
+		Coeffs_FromEC(Lv, Rv + (FDTD_FLOAT)el.second, dT, ii, iv);
+		op->SetII(n, p[0], p[1], p[2], ii);
+		op->SetIV(n, p[0], p[1], p[2], iv);
+	}
 	// the engine leaves these alone
 	for (const Unknown& u : m_Volt)
 		if (u.at.ghost<0)
