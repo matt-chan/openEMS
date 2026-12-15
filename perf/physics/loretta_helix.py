@@ -22,7 +22,31 @@ import helix_antenna as ha  # noqa: E402
 from common import run_logged  # noqa: E402
 
 
+def finish_fine(self, lo, hi, margin=None, far=None):
+    """ Scene.finish() without its 0.2 mm floor: refinement lines kept down to 0.75 h from the others
+    (h = the coil mesh, self._h), geometry lines merged within 0.05 mm (in memory only) """
+    margin = margin or self.margin; far = far or self.far
+    for i, axis in enumerate("xyz"):
+        outer = [lo[i] - margin - far * k for k in range(11)] + [hi[i] + margin + far * k for k in range(11)]
+        self.lines[axis] += outer + [lo[i], hi[i]]
+        kept = []
+        for v in sorted(set(round(v, 3) for v in self.lines[axis])):
+            if not kept or v - kept[-1] > 0.05:
+                kept.append(v)
+        lim = min(0.19, 0.75 * self._h)
+        for v in sorted(set(round(v, 3) for v in self.fill[axis])):
+            if min(abs(v - k) for k in kept) > lim:
+                kept.append(v)
+        self.mesh.AddLine(axis, sorted(kept))
+    self.mesh.SmoothMeshLines("all", far, 1.35)
+    self.nf2ff = self.fdtd.CreateNF2FFBox(opt_resolution=[far] * 3)
+    self.center = [(lo[i] + hi[i]) / 2 * 1e-3 for i in range(3)]
+
+
 def build(h, turns, conformal):
+    if h < 0.2:
+        ha.Scene._h = h
+        ha.Scene.finish = finish_fine
     r, yc, L = ha.HELICES['spring25']
     hx = ha.hel(r, yc, L, turns, wire_r=0.4)
     hx['helix']['z0'] = 9.7

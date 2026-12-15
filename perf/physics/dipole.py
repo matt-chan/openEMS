@@ -1,0 +1,173 @@
+# -*- coding: utf-8 -*-
+"""
+Round-wire dipole: input impedance against a method-of-moments reference.
+
+A centre-fed dipole along z, total length 2*HL, wire radius A, fed by a lumped port across a gap
+G at its centre, in free space. The reference solves Hallen's equation for the same wire and gap
+(reduced kernel, segments longer than the radius, uniform gap field, piecewise-linear currents). The
+resonance agrees within 0.2 % across n = 150/300 and with the exact tube kernel (946.4-946.9 MHz at 16-32
+angle points; more angle points drift, an ill-conditioning of that variant), well below the FDTD errors:
+
+  int I(z') K(z - z') dz' = C cos(kz) - j/(2 eta) int sin(k|z - z'|) E_gap(z') dz',  I(+-HL) = 0
+  K = exp(-jkR)/(4 pi R),  R = sqrt((z - z')^2 + A^2)
+
+Reported: the resonance (X = 0) and R there, and max |Z_fdtd - Z_mom| / |Z_mom| over the band.
+The wire's axis sits on a mesh line, its surface between lines (A is no multiple of h), so a
+staircase changes its radius and a conformal wall does not.
+
+    python dipole.py --h 0.2 [--conformal] --out x.json
+    python dipole.py --mom-only
+"""
+
+import os, json, argparse, tempfile, time
+import numpy as np
+from openEMS.physical_constants import C0, Z0
+
+HL, A, G = 75.0, 0.37, 1.0     # mm: half length, wire radius, feed gap
+UNIT = 1e-3
+F = np.linspace(0.7e9, 1.3e9, 61)
+
+
+def mom(f, n=300, nphi=0, nq=12):
+    """ Z_in of the dipole at frequency f by Hallen's equation, n segments over the length
+
+    nphi 0 (the reference): the reduced kernel (source current on the axis, observation on the surface),
+    well posed while the segments are longer than about A: 946.7 MHz at n 300 against 951.8 at n 150 (A 0.37).
+    nphi > 0: the exact kernel of a tube of radius A, the reduced one (distance R = sqrt(x^2 + rho^2)) averaged
+    over the angle phi between source and observation points, rho = 2 A sin(phi/2), phi = pi t^2
+    on Gauss points t (the logarithmic end at phi = 0). Per rho, the static part 1/(4 pi R) of the
+    kernel integrates in closed form against the piecewise-linear currents, the rest by quadrature.
+    """
+    k = 2 * np.pi * f / C0
+    hl, a, g = HL * UNIT, A * UNIT, G * UNIT
+    z = np.linspace(-hl, hl, n + 1)          # nodes; unknowns: the n-1 interior node currents and C
+    dz = z[1] - z[0]
+    zm = 0.5 * (z[:-1] + z[1:])              # matching points: the segment centres
+    gx, gw = np.polynomial.legendre.leggauss(nq)
+    if nphi == 0:                             # the reduced kernel: the source on the axis, rho = A
+        rhos, wphi = [a], [1.0]
+    else:
+        tx, tw = np.polynomial.legendre.leggauss(nphi)
+        t = (tx + 1) / 2
+        rhos = 2 * a * np.sin(np.pi * t ** 2 / 2)
+        wphi = tw / 2 * 2 * t                 # d(phi)/pi = 2 t dt
+    M = np.zeros((n, n), dtype=complex)
+    for rho_w, rho in zip(wphi, rhos):
+        rho = max(rho, 1e-12)
+        for s in range(n):                    # segment s from z[s] to z[s+1]
+            zq = z[s] + (gx + 1) / 2 * dz
+            wq = gw * dz / 2
+            R = np.sqrt((zm[:, None] - zq[None, :]) ** 2 + rho ** 2)
+            Ks = (np.exp(-1j * k * R) - 1) / (4 * np.pi * R) * wq[None, :]
+            up = (zq - z[s]) / dz             # rising half of the triangle of node s+1
+            x0, x1 = z[s] - zm, z[s + 1] - zm
+            I0 = np.arcsinh(x1 / rho) - np.arcsinh(x0 / rho)                    # int 1/R
+            I1 = np.sqrt(x1 ** 2 + rho ** 2) - np.sqrt(x0 ** 2 + rho ** 2)      # int x/R
+            st_up = ((zm - z[s]) * I0 + I1) / dz / (4 * np.pi)
+            st_all = I0 / (4 * np.pi)
+            if s >= 1:
+                M[:, s - 1] += rho_w * (Ks @ (1 - up) + (st_all - st_up))
+            if s + 1 <= n - 1:
+                M[:, s] += rho_w * (Ks @ up + st_up)
+    M[:, n - 1] = -np.cos(k * zm)            # the unknown C
+    # right side: -j/(2 eta) int sin(k|z - z'|) V/g dz' over the gap, V = 1
+    zg, wg = np.polynomial.legendre.leggauss(64)
+    zg = zg * g / 2; wg = wg * g / 2
+    rhs = -1j / (2 * Z0) * (np.sin(k * np.abs(zm[:, None] - zg[None, :])) / g) @ wg
+    x = np.linalg.solve(M, rhs)
+    I = np.concatenate([[0], x[:n - 1], [0]])
+    return 1.0 / np.interp(0.0, z, I)
+
+
+def mom_curve(n=300):
+    return np.array([mom(f, n) for f in F])
+
+
+def resonance(f, z):
+    x = np.imag(z)
+    for i in range(len(f) - 1):
+        if x[i] <= 0 < x[i + 1]:
+            t = -x[i] / (x[i + 1] - x[i])
+            return float(f[i] + t * (f[i + 1] - f[i])), float(np.real(z[i] + t * (z[i + 1] - z[i])))
+    return None, None
+
+
+def run_fdtd(h, conformal, engine, endcrit):
+    from CSXCAD import ContinuousStructure
+    from openEMS import openEMS
+    from common import run_logged
+    FDTD = openEMS(NrTS=1000000, EndCriteria=endcrit)
+    FDTD.SetGaussExcite(1.0e9, 0.6e9)
+    FDTD.SetBoundaryCond(['PML_8'] * 6)
+    CSX = ContinuousStructure()
+    FDTD.SetCSX(CSX)
+    mesh = CSX.GetGrid()
+    mesh.SetDeltaUnit(UNIT)
+    metal = CSX.AddMetal('wire')
+    if conformal:
+        metal.SetAttributeValue('Conformal', '1')
+    metal.AddCylinder([0, 0, G / 2], [0, 0, HL], A, priority=10)
+    metal.AddCylinder([0, 0, -HL], [0, 0, -G / 2], A, priority=10)
+    port = FDTD.AddLumpedPort(1, 50, [0, 0, -G / 2], [0, 0, G / 2], 'z', 1.0, priority=20)
+    far = 150.0
+    fine = A + 1.0
+    for ax in 'xy':
+        lines = list(np.arange(-np.ceil(fine / h), np.ceil(fine / h) + 1) * h) + [-far, far]
+        mesh.AddLine(ax, lines)
+    zl = list(np.arange(-np.ceil((HL + 1) / h), np.ceil((HL + 1) / h) + 1) * h) + [-G / 2, G / 2, -HL - far, HL + far]
+    mesh.AddLine('z', zl)
+    mesh.SmoothMeshLines('all', 8.0, 1.3)
+    sim = tempfile.mkdtemp(prefix=f'dipole_{h}_{"conf" if conformal else "stair"}_')
+    t0 = time.time()
+    log, dt = run_logged(FDTD, sim, cleanup=True, engine=engine, verbose=1)
+    wall = time.time() - t0
+    import re
+    cells = int(float(re.search(r'--> ([0-9.e+]+) FDTD cells', log).group(1)))
+    steps = int(re.findall(r'Time for (\d+) iterations', log)[-1])
+    port.CalcPort(sim, F)
+    return port.uf_tot / port.if_tot, dict(dt=dt, cells=cells, steps=steps, wall_s=wall)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--h', type=float, default=0.2, help='mesh step at the wire, mm')
+    ap.add_argument('--conformal', action='store_true')
+    ap.add_argument('--engine', default='gpu')
+    ap.add_argument('--endcrit', type=float, default=1e-5)
+    ap.add_argument('--mom-only', action='store_true')
+    ap.add_argument('--out')
+    a = ap.parse_args()
+    if a.out:
+        a.out = os.path.abspath(a.out)
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    ref_file = os.path.join(here, 'runs', 'dipole_mom.npz')
+    if os.path.exists(ref_file):
+        zr = np.load(ref_file)['z']
+    else:
+        zr = mom_curve()
+        os.makedirs(os.path.dirname(ref_file), exist_ok=True)
+        np.savez(ref_file, f=F, z=zr)
+    fr, rr = resonance(F, zr)
+    if a.mom_only:
+        z2 = mom_curve(600)
+        print(f"MoM: resonance {fr/1e6:.2f} MHz, R {rr:.2f} ohm; n=600 vs 300: max |dZ|/|Z| {np.max(np.abs(z2 - zr) / np.abs(zr)):.2e}, "
+              f"resonance {resonance(F, z2)[0]/1e6:.2f} MHz")
+        return
+
+    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit)
+    f1, r1 = resonance(F, z)
+    err = float(np.max(np.abs(z - zr) / np.abs(zr)))
+    res = dict(test='dipole', h=a.h, conformal=a.conformal, engine=a.engine, f_res=f1, r_res=r1, f_res_mom=fr, r_res_mom=rr,
+               err_f_res=(f1 - fr) / fr if f1 else None, max_rel_err_z=err, **info,
+               f=F.tolist(), z_re=np.real(z).tolist(), z_im=np.imag(z).tolist())
+    print(f"dipole h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
+          f"(MoM {fr/1e6:.2f}, err {res['err_f_res'] if f1 else float('nan'):+.2e}), R {r1 if r1 else float('nan'):.2f} (MoM {rr:.2f}), "
+          f"max |dZ|/|Z| {err:.2e}; {info['cells']/1e6:.2f} Mcells, {info['steps']} steps, dt {info['dt']:.3e}, {info['wall_s']:.0f} s")
+    if a.out:
+        with open(a.out, 'w') as fh:
+            json.dump(res, fh, indent=1)
+
+
+if __name__ == '__main__':
+    main()
