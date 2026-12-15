@@ -1,0 +1,850 @@
+/*
+*	Copyright (C) 2026 the openEMS contributors
+*
+*	This program is free software: you can redistribute it and/or modify
+*	it under the terms of the GNU General Public License as published by
+*	the Free Software Foundation, either version 3 of the License, or
+*	(at your option) any later version.
+*
+*	This program is distributed in the hope that it will be useful,
+*	but WITHOUT ANY WARRANTY; without even the implied warranty of
+*	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+*	GNU General Public License for more details.
+*
+*	You should have received a copy of the GNU General Public License
+*	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#include "operator_ext_conformalsheet.h"
+#include "engine_ext_conformalsheet.h"
+#include "FDTD/operator.h"
+#include "FDTD/operator_coeffs.h"
+#include "tools/global.h"
+
+#include "ContinuousStructure.h"
+#include "CSPropConductingSheet.h"
+#include "CSPrimPolyhedron.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <string>
+#include <algorithm>
+#include <set>
+#include <random>
+#include <array>
+
+static double EnvDouble(const char* name, double def)
+{
+	const char* v = std::getenv(name);
+	return (v && *v) ? std::atof(v) : def;
+}
+
+bool Operator_Ext_ConformalSheet::IsConformalSheet(CSProperties* prop)
+{
+	if ((prop==NULL) || ((prop->GetType() & CSProperties::CONDUCTINGSHEET)==0))
+		return false;
+	return prop->ExistAttribute("Conformal") && (std::atof(prop->GetAttributeValue("Conformal").c_str())!=0);
+}
+
+bool Operator_Ext_ConformalSheet::HasConformalSheet(ContinuousStructure* CSX)
+{
+	for (CSProperties* prop : CSX->GetPropertyByType(CSProperties::CONDUCTINGSHEET))
+		if (IsConformalSheet(prop))
+			return true;
+	return false;
+}
+
+Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op) : Operator_Extension(op)
+{
+	m_EMin = EnvDouble("OPENEMS_CONFORMAL_EMIN", m_EMin);
+	m_AMin = EnvDouble("OPENEMS_CONFORMAL_AMIN", m_AMin);
+	ContinuousStructure* CSX = op->CSX;
+	std::vector<CSPrimitives*> taken;
+	for (CSProperties* prop : CSX->GetPropertyByType(CSProperties::CONDUCTINGSHEET))
+	{
+		if (!IsConformalSheet(prop))
+			continue;
+		for (size_t i=0; i<prop->GetQtyPrimitives(); ++i)
+		{
+			CSPrimitives* prim = prop->GetPrimitive(i);
+			CSPrimPolyhedron* poly = dynamic_cast<CSPrimPolyhedron*>(prim);
+			if (poly==NULL)
+			{
+				std::cerr << "Operator_Ext_ConformalSheet: a conformal sheet must be drawn as a polyhedron (triangles), primitive " << prim->GetID() << " ignored" << std::endl;
+				continue;
+			}
+			if (prim->GetTransform())
+				std::cerr << "Operator_Ext_ConformalSheet: the transform of primitive " << prim->GetID() << " is ignored" << std::endl;
+			for (unsigned int f=0; f<poly->GetNumFaces(); ++f)
+			{
+				unsigned int nv = 0;
+				int* v = poly->GetFace(f, nv);
+				for (unsigned int k=1; k+1<nv; ++k)   // a fan of triangles
+				{
+					Tri t;
+					const int idx[3] = {v[0], v[k], v[k+1]};
+					for (int a=0; a<3; ++a)
+					{
+						const double* p = poly->GetVertex(idx[a]);
+						for (int d=0; d<3; ++d)
+							t.p[a][d] = p[d];
+					}
+					double e1[3], e2[3];
+					for (int d=0; d<3; ++d)
+					{
+						e1[d] = t.p[1][d]-t.p[0][d];
+						e2[d] = t.p[2][d]-t.p[0][d];
+					}
+					t.nrm[0] = e1[1]*e2[2]-e1[2]*e2[1];
+					t.nrm[1] = e1[2]*e2[0]-e1[0]*e2[2];
+					t.nrm[2] = e1[0]*e2[1]-e1[1]*e2[0];
+					const double len = std::sqrt(t.nrm[0]*t.nrm[0]+t.nrm[1]*t.nrm[1]+t.nrm[2]*t.nrm[2]);
+					if (len==0)
+						continue;
+					for (int d=0; d<3; ++d)
+					{
+						t.nrm[d] /= len;
+						t.bb[2*d] = std::min({t.p[0][d], t.p[1][d], t.p[2][d]});
+						t.bb[2*d+1] = std::max({t.p[0][d], t.p[1][d], t.p[2][d]});
+					}
+					m_Tri.push_back(t);
+				}
+			}
+			taken.push_back(prim);
+		}
+	}
+	// no other part of openEMS sees them (an open polyhedron is not a volume)
+	for (CSPrimitives* prim : taken)
+		CSX->DeletePrimitive(prim);
+}
+
+uint64_t Operator_Ext_ConformalSheet::Key(int n, const unsigned int pos[3]) const
+{
+	const unsigned int* N = m_Op->numLines;
+	return (uint64_t)n*N[0]*N[1]*N[2] + ((uint64_t)pos[0]*N[1] + pos[1])*N[2] + pos[2];
+}
+
+void Operator_Ext_ConformalSheet::FromKey(uint64_t key, int& n, unsigned int pos[3]) const
+{
+	const unsigned int* N = m_Op->numLines;
+	const uint64_t nodes = (uint64_t)N[0]*N[1]*N[2];
+	n = (int)(key/nodes);
+	uint64_t r = key%nodes;
+	pos[2] = r%N[2]; r /= N[2];
+	pos[1] = r%N[1];
+	pos[0] = (unsigned int)(r/N[1]);
+}
+
+// segment a + s*(b-a), s in (0,1), through triangle t: s or -1
+static double SegTri(const double a[3], const double b[3], const double tp[3][3])
+{
+	double d[3], e1[3], e2[3], p[3], q[3], s[3];
+	for (int k=0; k<3; ++k)
+	{
+		d[k] = b[k]-a[k];
+		e1[k] = tp[1][k]-tp[0][k];
+		e2[k] = tp[2][k]-tp[0][k];
+	}
+	p[0] = d[1]*e2[2]-d[2]*e2[1]; p[1] = d[2]*e2[0]-d[0]*e2[2]; p[2] = d[0]*e2[1]-d[1]*e2[0];
+	const double det = e1[0]*p[0]+e1[1]*p[1]+e1[2]*p[2];
+	const double scale = std::sqrt((e1[0]*e1[0]+e1[1]*e1[1]+e1[2]*e1[2])*(d[0]*d[0]+d[1]*d[1]+d[2]*d[2])*(e2[0]*e2[0]+e2[1]*e2[1]+e2[2]*e2[2]));
+	if (std::fabs(det)<=1e-12*scale)
+		return -1;
+	for (int k=0; k<3; ++k)
+		s[k] = a[k]-tp[0][k];
+	const double u = (s[0]*p[0]+s[1]*p[1]+s[2]*p[2])/det;
+	if ((u<-1e-12) || (u>1+1e-12))
+		return -1;
+	q[0] = s[1]*e1[2]-s[2]*e1[1]; q[1] = s[2]*e1[0]-s[0]*e1[2]; q[2] = s[0]*e1[1]-s[1]*e1[0];
+	const double v = (d[0]*q[0]+d[1]*q[1]+d[2]*q[2])/det;
+	if ((v<-1e-12) || (u+v>1+1e-12))
+		return -1;
+	const double t = (e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])/det;
+	return ((t>1e-6) && (t<1-1e-6)) ? t : -1;   // an edge that ends on the sheet is not cut
+}
+
+// whether point m lies on triangle t (in its plane, inside), with the tolerance tol (drawing units)
+static bool OnTri(const double m[3], const double tp[3][3], const double nrm[3], double tol)
+{
+	double s[3];
+	for (int k=0; k<3; ++k)
+		s[k] = m[k]-tp[0][k];
+	if (std::fabs(s[0]*nrm[0]+s[1]*nrm[1]+s[2]*nrm[2])>tol)
+		return false;
+	// barycentric
+	double e1[3], e2[3];
+	for (int k=0; k<3; ++k)
+	{
+		e1[k] = tp[1][k]-tp[0][k];
+		e2[k] = tp[2][k]-tp[0][k];
+	}
+	const double d11 = e1[0]*e1[0]+e1[1]*e1[1]+e1[2]*e1[2], d12 = e1[0]*e2[0]+e1[1]*e2[1]+e1[2]*e2[2];
+	const double d22 = e2[0]*e2[0]+e2[1]*e2[1]+e2[2]*e2[2];
+	const double s1 = s[0]*e1[0]+s[1]*e1[1]+s[2]*e1[2], s2 = s[0]*e2[0]+s[1]*e2[1]+s[2]*e2[2];
+	const double den = d11*d22-d12*d12;
+	if (den<=0)
+		return false;
+	const double u = (d22*s1-d12*s2)/den, v = (d11*s2-d12*s1)/den;
+	return (u>=-1e-9) && (v>=-1e-9) && (u+v<=1+1e-9);
+}
+
+bool Operator_Ext_ConformalSheet::FindCuts()
+{
+	Operator* op = m_Op;
+	const unsigned int* N = op->numLines;
+	std::vector<double> L[3];
+	for (int d=0; d<3; ++d)
+		for (unsigned int i=0; i<N[d]; ++i)
+			L[d].push_back(op->GetDiscLine(d, i));
+	auto cellKey = [&](const unsigned int c[3]) {return ((uint64_t)c[0]*N[1] + c[1])*N[2] + c[2];};
+	// the triangles of each cell (by its first node)
+	std::unordered_map<uint64_t, std::vector<uint32_t>> bucket;
+	for (size_t t=0; t<m_Tri.size(); ++t)
+	{
+		unsigned int lo[3], hi[3];
+		bool out = false;
+		for (int d=0; d<3; ++d)
+		{
+			const double tol = 1e-9*(L[d].back()-L[d].front());
+			auto a = std::upper_bound(L[d].begin(), L[d].end(), m_Tri[t].bb[2*d]-tol);
+			auto b = std::lower_bound(L[d].begin(), L[d].end(), m_Tri[t].bb[2*d+1]+tol);
+			if ((b==L[d].begin()) || (a==L[d].end()))
+			{
+				out = true;
+				break;
+			}
+			lo[d] = (a==L[d].begin()) ? 0 : (unsigned int)(a-L[d].begin())-1;
+			hi[d] = std::min((unsigned int)(b-L[d].begin()), N[d]-1);
+		}
+		if (out)
+			continue;
+		unsigned int c[3];
+		for (c[0]=lo[0]; c[0]<=hi[0]; ++c[0])
+			for (c[1]=lo[1]; c[1]<=hi[1]; ++c[1])
+				for (c[2]=lo[2]; c[2]<=hi[2]; ++c[2])
+					bucket[cellKey(c)].push_back((uint32_t)t);
+	}
+	if (bucket.empty())
+		return false;
+
+	// edges: each edge of each cell with triangles
+	std::set<uint64_t> done;
+	for (const auto& b : bucket)
+	{
+		unsigned int c[3];
+		uint64_t r = b.first;
+		c[2] = r%N[2]; r /= N[2];
+		c[1] = r%N[1];
+		c[0] = (unsigned int)(r/N[1]);
+		for (int n=0; n<3; ++n)
+		{
+			const int a1 = (n+1)%3, a2 = (n+2)%3;
+			for (int o=0; o<4; ++o)
+			{
+				unsigned int p[3] = {c[0], c[1], c[2]};
+				p[a1] += o&1;
+				p[a2] += (o>>1)&1;
+				if ((p[0]>=N[0]) || (p[1]>=N[1]) || (p[2]>=N[2]) || (p[n]+1>=N[n]))
+					continue;
+				const uint64_t k = Key(n, p);
+				if (!done.insert(k).second)
+					continue;
+				// the triangles of the (up to) 4 cells around the edge
+				std::vector<uint32_t> tris;
+				for (int o2=0; o2<4; ++o2)
+				{
+					unsigned int q[3] = {p[0], p[1], p[2]};
+					if ((o2&1) && (q[a1]==0))
+						continue;
+					if ((o2&2) && (q[a2]==0))
+						continue;
+					q[a1] -= o2&1;
+					q[a2] -= (o2>>1)&1;
+					auto it = bucket.find(cellKey(q));
+					if (it!=bucket.end())
+						tris.insert(tris.end(), it->second.begin(), it->second.end());
+				}
+				std::sort(tris.begin(), tris.end());
+				tris.erase(std::unique(tris.begin(), tris.end()), tris.end());
+				double A[3] = {L[0][p[0]], L[1][p[1]], L[2][p[2]]}, B[3] = {A[0], A[1], A[2]}, M[3];
+				B[n] = L[n][p[n]+1];
+				for (int d=0; d<3; ++d)
+					M[d] = 0.5*(A[d]+B[d]);
+				const double len = B[n]-A[n];
+				bool pec = false;
+				std::vector<double> ts;
+				for (uint32_t t : tris)
+				{
+					if (OnTri(M, m_Tri[t].p, m_Tri[t].nrm, 1e-6*len) && (std::fabs(m_Tri[t].nrm[n])<1e-6))
+					{
+						pec = true;
+						continue;
+					}
+					const double s = SegTri(A, B, m_Tri[t].p);
+					if (s<0)
+						continue;
+					bool dup = false;
+					for (double x : ts)
+						dup |= std::fabs(x-s)<1e-7;
+					if (!dup)
+						ts.push_back(s);
+				}
+				if (pec)
+				{
+					// on a sheet; crossed by another (where two sheets meet), it still splits its faces
+					m_PECEdges.push_back(k);
+					if (ts.size()==1)
+						m_CutEdges[k] = {ts[0], true, true};
+					continue;
+				}
+				if (ts.size()==1)
+					m_CutEdges[k] = {ts[0], ts[0]<m_EMin, (1-ts[0])<m_EMin};
+				else if (ts.size()>1)
+					++m_numTouched;
+			}
+		}
+	}
+
+	// faces: split if exactly two of their edges are cut, by the line between the crossings
+	done.clear();
+	for (const auto& b : bucket)
+	{
+		unsigned int c[3];
+		uint64_t r = b.first;
+		c[2] = r%N[2]; r /= N[2];
+		c[1] = r%N[1];
+		c[0] = (unsigned int)(r/N[1]);
+		for (int n=0; n<3; ++n)
+			for (int up=0; up<2; ++up)
+			{
+				const int nP = (n+1)%3, nPP = (n+2)%3;
+				unsigned int p[3] = {c[0], c[1], c[2]};
+				p[n] += up;
+				if ((p[n]>=N[n]) || (p[nP]+1>=N[nP]) || (p[nPP]+1>=N[nPP]))
+					continue;
+				const uint64_t k = Key(n, p);
+				if (!done.insert(k).second)
+					continue;
+				// the loop: left (nPP at c0, to c2), right (nPP at c1, to c3), bottom (nP at c0, to c1), top (nP at c2, to c3)
+				unsigned int q[3];
+				const double du = L[nP][p[nP]+1]-L[nP][p[nP]], dv = L[nPP][p[nPP]+1]-L[nPP][p[nPP]];
+				double X[2][2];
+				int nx = 0;
+				auto cut = [&](int d, int s1, int s2, double& t) {
+					q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
+					q[nP] += s1; q[nPP] += s2;
+					auto it = m_CutEdges.find(Key(d, q));
+					if (it==m_CutEdges.end())
+						return false;
+					t = it->second.t;
+					return true;
+				};
+				double t;
+				int cuts = 0;
+				if (cut(nPP, 0, 0, t)) {++cuts; if (nx<2) {X[nx][0] = 0; X[nx][1] = t*dv;} ++nx;}
+				if (cut(nPP, 1, 0, t)) {++cuts; if (nx<2) {X[nx][0] = du; X[nx][1] = t*dv;} ++nx;}
+				if (cut(nP, 0, 0, t)) {++cuts; if (nx<2) {X[nx][0] = t*du; X[nx][1] = 0;} ++nx;}
+				if (cut(nP, 0, 1, t)) {++cuts; if (nx<2) {X[nx][0] = t*du; X[nx][1] = dv;} ++nx;}
+				if (cuts!=2)
+					continue;
+				const double C[4][2] = {{0, 0}, {du, 0}, {0, dv}, {du, dv}};
+				double s[4];
+				bool degenerate = false;
+				for (int i=0; i<4; ++i)
+				{
+					s[i] = (X[1][0]-X[0][0])*(C[i][1]-X[0][1]) - (X[1][1]-X[0][1])*(C[i][0]-X[0][0]);
+					degenerate |= std::fabs(s[i])<=1e-12*du*dv;
+				}
+				if (degenerate)
+					continue;
+				Split sp;
+				for (int i=0; i<4; ++i)
+					sp.inA[i] = (s[i]>0)==(s[0]>0);
+				// the cut edges are exactly those with ends in different parts
+				const bool ok = ((sp.inA[0]!=sp.inA[2])==cut(nPP, 0, 0, t)) && ((sp.inA[1]!=sp.inA[3])==cut(nPP, 1, 0, t)) &&
+								((sp.inA[0]!=sp.inA[1])==cut(nP, 0, 0, t)) && ((sp.inA[2]!=sp.inA[3])==cut(nP, 0, 1, t));
+				if (!ok)
+					continue;
+				// the area of part A: the square c0 c1 c3 c2 clipped to the side of c0
+				const int ring[4] = {0, 1, 3, 2};
+				std::vector<std::array<double, 2>> poly;
+				for (int i=0; i<4; ++i)
+				{
+					const int a = ring[i], bb = ring[(i+1)%4];
+					if (sp.inA[a])
+						poly.push_back({C[a][0], C[a][1]});
+					if (sp.inA[a]!=sp.inA[bb])
+					{
+						const double w = s[a]/(s[a]-s[bb]);
+						poly.push_back({C[a][0]+w*(C[bb][0]-C[a][0]), C[a][1]+w*(C[bb][1]-C[a][1])});
+					}
+				}
+				double area = 0;
+				for (size_t i=0; i<poly.size(); ++i)
+				{
+					const auto& P = poly[i];
+					const auto& Q = poly[(i+1)%poly.size()];
+					area += P[0]*Q[1]-Q[0]*P[1];
+				}
+				area = std::fabs(0.5*area)/(du*dv);
+				sp.area[0] = area;
+				sp.area[1] = 1-area;
+				m_SplitFaces[k] = sp;
+			}
+	}
+	return !m_CutEdges.empty() || !m_PECEdges.empty();
+}
+
+void Operator_Ext_ConformalSheet::BuildUnknowns()
+{
+	Operator* op = m_Op;
+	const unsigned int* N = op->numLines;
+	auto engine = [](int n, const unsigned int p[3]) {Ref r; r.ghost = -1; r.n = (uint8_t)n; r.pos[0] = p[0]; r.pos[1] = p[1]; r.pos[2] = p[2]; return r;};
+	auto ghost = [](int32_t g, int n, const unsigned int p[3]) {Ref r; r.ghost = g; r.n = (uint8_t)n; r.pos[0] = p[0]; r.pos[1] = p[1]; r.pos[2] = p[2]; return r;};
+
+	// the voltage unknowns of the cut edges: lo part in the engine, hi part a ghost
+	std::unordered_map<uint64_t, int32_t> hiGhost;
+	std::unordered_map<uint64_t, size_t> voltOf;   // engine edge key -> its unknown
+	std::unordered_map<uint64_t, size_t> ghostVoltOf;
+	for (const auto& ce : m_CutEdges)
+	{
+		int n;
+		unsigned int p[3];
+		FromKey(ce.first, n, p);
+		FDTD_FLOAT C, G;
+		op->GetECPair(0, n, p, C, G);
+		const double t = ce.second.t;
+		if (!ce.second.pecLo)
+		{
+			voltOf[ce.first] = m_Volt.size();
+			m_Volt.push_back({engine(n, p), 0, 0, C/t, G/t, {}});
+		}
+		else
+			++m_numPECParts;
+		if (!ce.second.pecHi)
+		{
+			const int32_t g = (int32_t)m_numGhost[0]++;
+			hiGhost[ce.first] = g;
+			ghostVoltOf[ce.first] = m_Volt.size();
+			m_Volt.push_back({ghost(g, n, p), 0, 0, C/(1-t), G/(1-t), {}});
+		}
+		else
+			++m_numPECParts;
+	}
+
+	// the faces: split (two parts) or touched (one, both parts of its cut edges)
+	struct LoopEdge {int d; int s1, s2; int cs, ce; int8_t sign;};
+	auto loopOf = [](int n, LoopEdge le[4]) {
+		const int nP = (n+1)%3, nPP = (n+2)%3;
+		le[0] = {nPP, 0, 0, 0, 2, +1};   // left:   +V(nPP, p)
+		le[1] = {nPP, 1, 0, 1, 3, -1};   // right:  -V(nPP, p+nP)
+		le[2] = {nP, 0, 0, 0, 1, -1};    // bottom: -V(nP, p)
+		le[3] = {nP, 0, 1, 2, 3, +1};    // top:    +V(nP, p+nPP)
+	};
+	std::set<uint64_t> faces;
+	for (const auto& sf : m_SplitFaces)
+		faces.insert(sf.first);
+	// faces with a cut edge: the 4 around each
+	for (const auto& ce : m_CutEdges)
+	{
+		int n;
+		unsigned int p[3];
+		FromKey(ce.first, n, p);
+		const int nP = (n+1)%3, nPP = (n+2)%3;
+		// the faces containing edge n at p: (nPP, p), (nPP, p-nP), (nP, p), (nP, p-nPP)
+		for (int k=0; k<4; ++k)
+		{
+			unsigned int q[3] = {p[0], p[1], p[2]};
+			const int f = (k<2) ? nPP : nP;
+			const int back = (k<2) ? nP : nPP;
+			if (k&1)
+			{
+				if (q[back]==0)
+					continue;
+				--q[back];
+			}
+			const int fP = (f+1)%3, fPP = (f+2)%3;
+			if ((q[fP]+1>=N[fP]) || (q[fPP]+1>=N[fPP]))
+				continue;
+			faces.insert(Key(f, q));
+		}
+	}
+	std::unordered_map<uint64_t, size_t> currOf, ghostCurrOf;
+	std::set<uint64_t> affectedEdges;
+	for (const auto& ce : m_CutEdges)
+		affectedEdges.insert(ce.first);
+	for (uint64_t fk : faces)
+	{
+		int n;
+		unsigned int p[3];
+		FromKey(fk, n, p);
+		const int nP = (n+1)%3, nPP = (n+2)%3;
+		LoopEdge le[4];
+		loopOf(n, le);
+		FDTD_FLOAT Lv, Rv;
+		op->GetECPair(1, n, p, Lv, Rv);
+		auto sf = m_SplitFaces.find(fk);
+		const int parts = (sf==m_SplitFaces.end()) ? 1 : 2;
+		for (int part=0; part<parts; ++part)
+		{
+			Unknown u;
+			if (parts==1)
+			{
+				u.at = engine(n, p);
+				u.ec0 = Lv;
+				u.ec1 = Rv;
+			}
+			else
+			{
+				double a = sf->second.area[part];
+				if (a<m_AMin)
+				{
+					a = m_AMin;
+					++m_numClamped;
+				}
+				u.at = (part==0) ? engine(n, p) : ghost((int32_t)m_numGhost[1]++, n, p);
+				u.ec0 = Lv*a;
+				u.ec1 = Rv*a;
+			}
+			for (int i=0; i<4; ++i)
+			{
+				unsigned int q[3] = {p[0], p[1], p[2]};
+				q[nP] += le[i].s1;
+				q[nPP] += le[i].s2;
+				const uint64_t ek = Key(le[i].d, q);
+				if (parts==2)
+					affectedEdges.insert(ek);
+				auto c = m_CutEdges.find(ek);
+				if (c==m_CutEdges.end())
+				{
+					// uncut: in this part if its first corner is
+					if ((parts==1) || ((sf->second.inA[le[i].cs]!=0)==(part==0)))
+						u.row.push_back({engine(le[i].d, q), le[i].sign});
+					continue;
+				}
+				const bool lo = (parts==1) || ((sf->second.inA[le[i].cs]!=0)==(part==0));
+				const bool hi = (parts==1) || ((sf->second.inA[le[i].ce]!=0)==(part==0));
+				if (lo && !c->second.pecLo)
+					u.row.push_back({engine(le[i].d, q), le[i].sign});
+				if (hi && !c->second.pecHi)
+					u.row.push_back({ghost(hiGhost[ek], le[i].d, q), le[i].sign});
+			}
+			((part==0) ? currOf : ghostCurrOf)[fk] = m_Curr.size();
+			m_Curr.push_back(u);
+		}
+	}
+
+	// the voltage rows: the faces around each affected edge, as Engine::UpdateVoltages(); a changed face by the part(s) whose row reads this unknown
+	auto readsVolt = [&](const Unknown& f, const Ref& v) {
+		for (const auto& e : f.row)
+			if ((e.first.ghost==v.ghost) && (e.first.n==v.n) && (e.first.pos[0]==v.pos[0]) && (e.first.pos[1]==v.pos[1]) && (e.first.pos[2]==v.pos[2]))
+				return true;
+		return false;
+	};
+	for (uint64_t ek : affectedEdges)
+	{
+		int n;
+		unsigned int p[3];
+		FromKey(ek, n, p);
+		const int nP = (n+1)%3, nPP = (n+2)%3;
+		std::vector<size_t> us;
+		if (m_CutEdges.count(ek))
+		{
+			if (voltOf.count(ek))
+				us.push_back(voltOf[ek]);
+			if (ghostVoltOf.count(ek))
+				us.push_back(ghostVoltOf[ek]);
+		}
+		else
+		{
+			// an uncut edge of a split face; PEC (on a sheet) stays PEC
+			if (std::find(m_PECEdges.begin(), m_PECEdges.end(), ek)!=m_PECEdges.end())
+				continue;
+			FDTD_FLOAT C, G;
+			op->GetECPair(0, n, p, C, G);
+			voltOf[ek] = m_Volt.size();
+			us.push_back(m_Volt.size());
+			m_Volt.push_back({engine(n, p), 0, 0, C, G, {}});
+		}
+		// +I(nPP, p) -I(nPP, p-nP) -I(nP, p) +I(nP, p-nPP); at a first line both terms of that pair cancel
+		struct Term {int f; int back; int8_t sign;};
+		const Term terms[4] = {{nPP, -1, +1}, {nPP, nP, -1}, {nP, -1, -1}, {nP, nPP, +1}};
+		for (size_t ui : us)
+		{
+			Unknown& u = m_Volt[ui];
+			for (const Term& tm : terms)
+			{
+				const int pairAxis = (tm.f==nPP) ? nP : nPP;
+				if (p[pairAxis]==0)
+					continue;
+				unsigned int q[3] = {p[0], p[1], p[2]};
+				if (tm.back>=0)
+					--q[tm.back];
+				const int fP = (tm.f+1)%3, fPP = (tm.f+2)%3;
+				if ((q[fP]+1>=N[fP]) || (q[fPP]+1>=N[fPP]))
+					continue;
+				const uint64_t fk = Key(tm.f, q);
+				auto a = currOf.find(fk);
+				if (a==currOf.end())
+				{
+					u.row.push_back({engine(tm.f, q), tm.sign});
+					continue;
+				}
+				if (readsVolt(m_Curr[a->second], u.at))
+					u.row.push_back({m_Curr[a->second].at, tm.sign});
+				auto g = ghostCurrOf.find(fk);
+				if ((g!=ghostCurrOf.end()) && readsVolt(m_Curr[g->second], u.at))
+					u.row.push_back({m_Curr[g->second].at, tm.sign});
+			}
+		}
+	}
+}
+
+double Operator_Ext_ConformalSheet::MaxEigenvalue() const
+{
+	// the circuit near the changed elements: the engine's edges and faces in their box (plus 2 lines), the changed
+	// ones and the ghosts as the unknowns say; the largest eigenvalue of C^-1 K^T L^-1 K by power iteration
+	Operator* op = m_Op;
+	const unsigned int* N = op->numLines;
+	unsigned int lo[3] = {N[0], N[1], N[2]}, hi[3] = {0, 0, 0};
+	for (const std::vector<Unknown>* v : {&m_Volt, &m_Curr})
+		for (const Unknown& u : *v)
+			for (int d=0; d<3; ++d)
+			{
+				lo[d] = std::min(lo[d], u.at.pos[d]);
+				hi[d] = std::max(hi[d], u.at.pos[d]);
+			}
+	for (int d=0; d<3; ++d)
+	{
+		lo[d] = (lo[d]>2) ? lo[d]-2 : 0;
+		hi[d] = std::min(hi[d]+2, N[d]-1);
+	}
+	const long M[3] = {hi[0]-lo[0]+1, hi[1]-lo[1]+1, hi[2]-lo[2]+1};
+	const size_t nodes = (size_t)M[0]*M[1]*M[2];
+	auto local = [&](int n, const unsigned int p[3]) -> long {
+		for (int d=0; d<3; ++d)
+			if ((p[d]<lo[d]) || (p[d]>hi[d]))
+				return -1;
+		return (long)n*nodes + ((long)(p[0]-lo[0])*M[1] + (p[1]-lo[1]))*M[2] + (p[2]-lo[2]);
+	};
+	const size_t nE = 3*nodes + m_numGhost[0], nF = 3*nodes + m_numGhost[1];
+	auto id = [&](const Ref& r, bool curr) -> long {
+		if (r.ghost>=0)
+			return 3*(long)nodes + r.ghost;
+		(void)curr;
+		return local(r.n, r.pos);
+	};
+	std::vector<double> Cinv(nE, 0), Linv(nF, 0);
+	std::vector<uint8_t> changedE(nE, 0), changedF(nF, 0);
+	// rows of the faces: standard, then the changed ones replace theirs
+	std::vector<std::vector<std::pair<long, int8_t>>> rows(nF);
+	unsigned int p[3];
+	for (p[0]=lo[0]; p[0]<=hi[0]; ++p[0])
+		for (p[1]=lo[1]; p[1]<=hi[1]; ++p[1])
+			for (p[2]=lo[2]; p[2]<=hi[2]; ++p[2])
+				for (int n=0; n<3; ++n)
+				{
+					const int nP = (n+1)%3, nPP = (n+2)%3;
+					const long e = local(n, p);
+					if (p[n]+1<N[n])
+					{
+						const double C = op->GetEC(Operator::EC_CAP, n, p);
+						Cinv[e] = (C>0) ? 1/C : 0;
+					}
+					if ((p[nP]+1<N[nP]) && (p[nPP]+1<N[nPP]))
+					{
+						const double L = op->GetEC(Operator::EC_IND, n, p);
+						Linv[e] = (L>0) ? 1/L : 0;
+						unsigned int q[3];
+						const int dd[4] = {nPP, nPP, nP, nP};
+						const int s1[4] = {0, 1, 0, 0}, s2[4] = {0, 0, 0, 1};
+						const int8_t sg[4] = {+1, -1, -1, +1};
+						for (int i=0; i<4; ++i)
+						{
+							q[0] = p[0]; q[1] = p[1]; q[2] = p[2];
+							q[nP] += s1[i];
+							q[nPP] += s2[i];
+							const long k = local(dd[i], q);
+							if (k>=0)
+								rows[e].push_back({k, sg[i]});
+						}
+					}
+				}
+	for (uint64_t k : m_PECEdges)
+	{
+		int n;
+		unsigned int q[3];
+		FromKey(k, n, q);
+		const long e = local(n, q);
+		if (e>=0)
+			Cinv[e] = 0;
+	}
+	for (const auto& ce : m_CutEdges)
+	{
+		int n;
+		unsigned int q[3];
+		FromKey(ce.first, n, q);
+		const long e = local(n, q);
+		if ((e>=0) && ce.second.pecLo)
+			Cinv[e] = 0;
+	}
+	for (const Unknown& u : m_Volt)
+	{
+		const long e = id(u.at, false);
+		if (e>=0)
+			Cinv[e] = (u.ec0>0) ? 1/u.ec0 : 0;
+	}
+	for (const Unknown& u : m_Curr)
+	{
+		const long f = id(u.at, true);
+		if (f<0)
+			continue;
+		Linv[f] = (u.ec0>0) ? 1/u.ec0 : 0;
+		rows[f].clear();
+		for (const auto& e : u.row)
+		{
+			const long k = id(e.first, false);
+			if (k>=0)
+				rows[f].push_back({k, e.second});
+		}
+	}
+	std::vector<double> V(nE), I(nF), W(nE);
+	std::mt19937 rng(7);
+	std::uniform_real_distribution<double> uni(0.5, 1.5);
+	for (size_t i=0; i<nE; ++i)
+		V[i] = (Cinv[i]>0) ? uni(rng) : 0;
+	double lambda = 0, last = 0;
+	const int iterations = (int)EnvDouble("OPENEMS_CONFORMAL_ITER", 1000);
+	int it;
+	for (it=0; it<iterations; ++it)
+	{
+		double num = 0, den = 0, mx = 0;
+		for (size_t f=0; f<nF; ++f)
+		{
+			if (Linv[f]==0)
+			{
+				I[f] = 0;
+				continue;
+			}
+			double k = 0;
+			for (const auto& e : rows[f])
+				k += e.second*V[e.first];
+			I[f] = Linv[f]*k;
+			num += k*k*Linv[f];
+		}
+		std::fill(W.begin(), W.end(), 0.0);
+		for (size_t f=0; f<nF; ++f)
+			if (I[f]!=0)
+				for (const auto& e : rows[f])
+					W[e.first] += e.second*I[f];
+		for (size_t i=0; i<nE; ++i)
+		{
+			if (Cinv[i]==0)
+			{
+				W[i] = 0;
+				continue;
+			}
+			den += V[i]*V[i]/Cinv[i];
+			W[i] *= Cinv[i];
+			mx = std::max(mx, std::fabs(W[i]));
+		}
+		lambda = (den>0) ? num/den : 0;
+		if (mx==0)
+			break;
+		for (size_t i=0; i<nE; ++i)
+			V[i] = W[i]/mx;
+		if (it%20==19)
+		{
+			if ((it>=99) && (std::fabs(lambda-last)<=1e-5*lambda))
+				break;
+			last = lambda;
+		}
+	}
+	if (g_settings.GetVerboseLevel()>0)
+		std::cout << "Operator_Ext_ConformalSheet: highest frequency of the cut cells " << sqrt(lambda)/(2*M_PI) << " Hz (" << it << " power iterations on "
+				  << nE << " voltages)" << std::endl;
+	return lambda;
+}
+
+bool Operator_Ext_ConformalSheet::BuildECExtension(double& dT)
+{
+	if (m_Tri.empty() || !FindCuts())
+		return false;
+	BuildUnknowns();
+	m_dT0 = dT;
+	const double lambda = MaxEigenvalue();
+	if (lambda>0)
+	{
+		m_dTPower = EnvDouble("OPENEMS_CONFORMAL_DTSAFETY", 0.85) * 2/sqrt(lambda);
+		dT = std::min(dT, m_dTPower);
+	}
+	return true;
+}
+
+bool Operator_Ext_ConformalSheet::BuildExtension()
+{
+	Operator* op = m_Op;
+	const double dT = op->GetTimestep();
+	for (std::vector<Unknown>* v : {&m_Volt, &m_Curr})
+		for (Unknown& u : *v)
+			Coeffs_FromEC(u.ec0, u.ec1, dT, u.self, u.curl);
+	// the engine leaves these alone
+	for (const Unknown& u : m_Volt)
+		if (u.at.ghost<0)
+		{
+			op->SetVV(u.at.n, u.at.pos[0], u.at.pos[1], u.at.pos[2], 0);
+			op->SetVI(u.at.n, u.at.pos[0], u.at.pos[1], u.at.pos[2], 0);
+		}
+	for (const Unknown& u : m_Curr)
+		if (u.at.ghost<0)
+		{
+			op->SetII(u.at.n, u.at.pos[0], u.at.pos[1], u.at.pos[2], 0);
+			op->SetIV(u.at.n, u.at.pos[0], u.at.pos[1], u.at.pos[2], 0);
+		}
+	std::vector<uint64_t> pec(m_PECEdges);
+	for (const auto& ce : m_CutEdges)
+		if (ce.second.pecLo)
+			pec.push_back(ce.first);
+	for (uint64_t k : pec)
+	{
+		int n;
+		unsigned int p[3];
+		FromKey(k, n, p);
+		op->SetVV(n, p[0], p[1], p[2], 0);
+		op->SetVI(n, p[0], p[1], p[2], 0);
+	}
+	return true;
+}
+
+Engine_Extension* Operator_Ext_ConformalSheet::CreateEngineExtention()
+{
+	return new Engine_Ext_ConformalSheet(this);
+}
+
+void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
+{
+	Operator_Extension::ShowStat(ostr);
+	ostr << " Triangles\t\t: " << m_Tri.size() << std::endl;
+	ostr << " Cut edges, faces\t: " << m_CutEdges.size() << ", " << m_SplitFaces.size() << " (" << m_numClamped << " face parts at the minimum area, "
+		 << m_numPECParts << " edge parts PEC)" << std::endl;
+	ostr << " Edges on a sheet\t: " << m_PECEdges.size() << std::endl;
+	ostr << " Unknowns\t\t: " << m_Volt.size() << " voltages, " << m_Curr.size() << " currents (" << m_numGhost[0] << ", " << m_numGhost[1] << " of the extension)" << std::endl;
+	{
+		size_t per[3] = {0, 0, 0}, ends = 0;
+		for (const auto& ce : m_CutEdges)
+		{
+			int n;
+			unsigned int p[3];
+			FromKey(ce.first, n, p);
+			++per[n];
+			ends += ce.second.pecLo || ce.second.pecHi;
+			if (std::getenv("OPENEMS_SHEET_DEBUG") && (n==2))
+				ostr << "  z edge " << p[0] << " " << p[1] << " " << p[2] << " t " << ce.second.t << std::endl;
+		}
+		ostr << " Cut edges x/y/z\t: " << per[0] << "/" << per[1] << "/" << per[2] << ", " << ends << " with a PEC end" << std::endl;
+	}
+	if (m_numTouched)
+		ostr << " Edges crossed twice\t: " << m_numTouched << " (left uncut)" << std::endl;
+	if (m_dTPower>0)
+		ostr << " Timestep (s)\t\t: " << m_dTPower << " cut cells, " << m_dT0 << " mesh" << std::endl;
+}

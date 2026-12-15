@@ -34,6 +34,7 @@
 #include "FDTD/extensions/operator_ext_lorentzmaterial.h"
 #include "FDTD/extensions/operator_ext_debyematerial.h"
 #include "FDTD/extensions/operator_ext_conformal.h"
+#include "FDTD/extensions/operator_ext_conformalsheet.h"
 #include "FDTD/extensions/operator_ext_lumpedRLC.h"
 #include "FDTD/extensions/operator_ext_conductingsheet.h"
 #include "FDTD/extensions/operator_ext_steadystate.h"
@@ -1442,6 +1443,14 @@ int openEMS::SetupFDTD()
 		FDTD_Op->AddExtension(new Operator_Ext_LorentzMaterial(FDTD_Op));
 	if (m_CSX->GetQtyPropertyType(CSProperties::DEBYEMATERIAL)>0)
 		FDTD_Op->AddExtension(new Operator_Ext_DebyeMaterial(FDTD_Op));
+	// conformal sheets first: they take their primitives out of the CSX
+	if (Operator_Ext_ConformalSheet::HasConformalSheet(m_CSX))
+	{
+		if (CylinderCoords)
+			cerr << "openEMS: conformal sheets need a Cartesian mesh, ignored here" << endl;
+		else
+			FDTD_Op->AddExtension(new Operator_Ext_ConformalSheet(FDTD_Op));
+	}
 	if (m_CSX->GetQtyPropertyType(CSProperties::CONDUCTINGSHEET)>0)
 		FDTD_Op->AddExtension(new Operator_Ext_ConductingSheet(FDTD_Op, m_Exc->GetMaxFreq()));
 	if (m_CSX->GetQtyPropertyType(CSProperties::LUMPED_ELEMENT)>0)

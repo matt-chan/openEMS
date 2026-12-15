@@ -93,39 +93,59 @@ def staircase_wall(cu, X, Y, z0, z1, xc, yc):
 def run(h, engine, steps, path, wall, conformal):
     FDTD = openEMS(NrTS=steps, EndCriteria=0)
     FDTD.SetGaussExcite(11e9, 10e9)
-    FDTD.SetBoundaryCond(['PML_8'] * 6)
+    FDTD.SetBoundaryCond([os.environ.get('SHEETCAV_BC', 'PML_8')] * 6)
     CSX = ContinuousStructure()
     FDTD.SetCSX(CSX)
     mesh = CSX.GetGrid()
     mesh.SetDeltaUnit(UNIT)
     xc, yc = XC * h, YC * h
-    n = int(np.ceil((R + 6) / h))
+    pad = float(os.environ.get('SHEETCAV_PAD', 6))
+    n = int(np.ceil((R + pad) / h))
     X = np.arange(-n, n + 1) * h
     nz = int(round(H / h))
-    Z = np.arange(-int(6 / h) - 1, nz + int(6 / h) + 2) * h      # the caps at 0 and nz*h exactly
+    m = int(np.ceil(pad / h))
+    Z = np.arange(-m, nz + m + 1) * h      # the caps at 0 and nz*h exactly
     mesh.AddLine('x', X)
     mesh.AddLine('y', X)
     mesh.AddLine('z', Z)
     mesh.SmoothMeshLines('all', 3 * h, 1.3)
     z0, z1 = 0.0, nz * h
     cu = CSX.AddConductingSheet('cu', conductivity=5.8e7, thickness=18e-6)
-    if conformal:
+    if conformal or wall == 'shell':
         cu.SetAttributeValue('Conformal', '1')
     if wall == 'staircase':
         nf = staircase_wall(cu, np.array(mesh.GetLines('x')), np.array(mesh.GetLines('y')), z0, z1, xc, yc)
-    else:   # the true circle, for a conformal sheet
-        cu.AddCylindricalShell([xc, yc, z0], [xc, yc, z1], R, 0, priority=15)
+    else:   # the true circle as triangles, a conformal sheet (split cells), caps too
+        na = 720
+        a = np.linspace(0, 2 * np.pi, na, endpoint=False)
+        wall = cu.AddPolyhedron(priority=15)
+        for z in (z0, z1):
+            for t in a:
+                wall.AddVertex(xc + R * np.cos(t), yc + R * np.sin(t), z)
+        for i in range(na):
+            j = (i + 1) % na
+            wall.AddFace([i, j, na + j])
+            wall.AddFace([i, na + j, na + i])
+        rc = R + 1.5 * h
+        for z in (z0, z1):
+            cp = cu.AddPolyhedron(priority=15)
+            cp.AddVertex(xc, yc, z)
+            for t in a:
+                cp.AddVertex(xc + rc * np.cos(t), yc + rc * np.sin(t), z)
+            for i in range(na):
+                cp.AddFace([0, 1 + i, 1 + (i + 1) % na])
         nf = 0
-    cap = R + 1.5 * h
-    ang = np.linspace(0, 2 * np.pi, 97)[:-1]
-    for z in (z0, z1):
-        cu.AddPolygon([xc + cap * np.cos(ang), yc + cap * np.sin(ang)], 'z', z, priority=15)
+    if wall == 'staircase':
+        cap = R + 1.5 * h
+        ang = np.linspace(0, 2 * np.pi, 97)[:-1]
+        for z in (z0, z1):
+            cu.AddPolygon([xc + cap * np.cos(ang), yc + cap * np.sin(ang)], 'z', z, priority=15)
     # source and probes inside, off every symmetry
     s = np.array([xc + 0.31 * R, yc - 0.23 * R, 0.37 * H])
     CSX.AddExcitation('src', exc_type=0, exc_val=[1, 1, 1]).AddBox(s, s + h)
     CSX.AddProbe('e', p_type=2).AddPoint([xc - 0.27 * R, yc + 0.41 * R, 0.71 * H])
     CSX.AddProbe('h', p_type=3).AddPoint([xc + 0.12 * R, yc + 0.29 * R, 0.22 * H])
-    FDTD.Run(path, cleanup=True, engine=engine, verbose=int(os.environ.get('SPHERE_VERBOSE', 0)))
+    FDTD.Run(path, cleanup=True, **({'engine': engine} if engine != 'cpu' else {}), verbose=int(os.environ.get('SPHERE_VERBOSE', 0)))
     e = np.loadtxt(os.path.join(path, 'e'), comments='%')
     hh = np.loadtxt(os.path.join(path, 'h'), comments='%')
     return e[:, 0], e[:, 1:4], hh[:, 1:4], nf
