@@ -1,11 +1,11 @@
 #!/bin/bash
 # Run a job of the algorithmic thread. While it is queued or runs, the file
-# ~/opt/src/openEMS-algo/perf/algo-busy/<pid> exists: the speed thread takes no new benchmark lock
+# ~/personal/openEMS/src/openEMS-algo/perf/algo-busy/<pid> exists: the speed thread takes no new benchmark lock
 # while that folder is not empty (Matt, 2026-12-15: algorithmic runs go first). A benchmark already
-# holding ~/opt/src/openEMS-fast/perf/BENCHING is waited for, and the job's process tree is frozen
+# holding ~/personal/openEMS/src/openEMS-fast/perf/BENCHING is waited for, and the job's process tree is frozen
 # (SIGSTOP) should one start anyway.
 #   perf/guard.sh <command> [args...]
-lock=$HOME/opt/src/openEMS-fast/perf/BENCHING
+lock=$HOME/personal/openEMS/src/openEMS-fast/perf/BENCHING
 busy=$(cd "$(dirname "$0")" && pwd)/algo-busy
 mkdir -p "$busy"
 echo "$(date '+%F %T') $*" > "$busy/$$"
