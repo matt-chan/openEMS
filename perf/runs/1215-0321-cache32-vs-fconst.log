@@ -1,0 +1,179 @@
+cache32: /Users/mattchan/opt/oems-cache32/bin/openEMS (openEMS v0.37.0-102-gba9224f, CSXCAD v0.8.0-alpha1-12-g8fb6dd4), GPU: 0: Apple M4 Max (metal, 28.1 GiB, integrated)
+fconst: /Users/mattchan/opt/oems-fconst/bin/openEMS (openEMS v0.37.0-104-g01104a8, CSXCAD v0.8.0-alpha1-12-g8fb6dd4), GPU: 0: Apple M4 Max (metal, 28.1 GiB, integrated)
+machine: Apple M4 Max, 10 physical cores / 14 logical CPUs, 36.0 GiB RAM, macOS-27.2.1-arm64-arm-64bit
+[  1/108] ideal          S  gpu            t10  cache32    6656.3 MC/s  setup   0.13 s  total   3.75 s
+[  2/108] ideal          S  gpu            t10  fconst    6742.1 MC/s  setup   0.30 s  total   3.94 s
+[  3/108] ideal          S  gpu            t10  cache32    6670.6 MC/s  setup   0.13 s  total   3.77 s
+[  4/108] ideal          S  gpu            t10  fconst    6750.2 MC/s  setup   0.13 s  total   3.75 s
+[  5/108] ideal          S  gpu            t10  cache32    6754.3 MC/s  setup   0.13 s  total   3.77 s
+[  6/108] ideal          S  gpu            t10  fconst    6737.3 MC/s  setup   0.13 s  total   3.76 s
+[  7/108] ideal          M  gpu            t10  cache32    7373.5 MC/s  setup   0.59 s  total   4.87 s
+[  8/108] ideal          M  gpu            t10  fconst    7341.2 MC/s  setup   0.57 s  total   4.85 s
+[  9/108] ideal          M  gpu            t10  cache32    7343.4 MC/s  setup   0.57 s  total   4.85 s
+[ 10/108] ideal          M  gpu            t10  fconst    7349.6 MC/s  setup   0.56 s  total   4.84 s
+[ 11/108] ideal          M  gpu            t10  cache32    7404.3 MC/s  setup   0.56 s  total   4.85 s
+[ 12/108] ideal          M  gpu            t10  fconst    7444.6 MC/s  setup   0.57 s  total   4.86 s
+[ 13/108] ideal          L  gpu            t10  cache32    7812.2 MC/s  setup   1.94 s  total   7.32 s
+[ 14/108] ideal          L  gpu            t10  fconst    7876.6 MC/s  setup   1.96 s  total   7.36 s
+[ 15/108] ideal          L  gpu            t10  cache32    7839.4 MC/s  setup   1.94 s  total   7.31 s
+[ 16/108] ideal          L  gpu            t10  fconst    7614.4 MC/s  setup   1.92 s  total   7.33 s
+[ 17/108] ideal          L  gpu            t10  cache32    7595.3 MC/s  setup   2.02 s  total   7.40 s
+[ 18/108] ideal          L  gpu            t10  fconst    7722.8 MC/s  setup   1.95 s  total   7.29 s
+[ 19/108] pml            S  gpu            t10  cache32    4857.1 MC/s  setup   0.16 s  total   3.80 s
+[ 20/108] pml            S  gpu            t10  fconst    4811.2 MC/s  setup   0.16 s  total   3.82 s
+[ 21/108] pml            S  gpu            t10  cache32    4800.3 MC/s  setup   0.17 s  total   3.81 s
+[ 22/108] pml            S  gpu            t10  fconst    4776.8 MC/s  setup   0.16 s  total   3.81 s
+[ 23/108] pml            S  gpu            t10  cache32    4801.0 MC/s  setup   0.18 s  total   3.82 s
+[ 24/108] pml            S  gpu            t10  fconst    4768.3 MC/s  setup   0.16 s  total   3.79 s
+[ 25/108] pml            M  gpu            t10  cache32    6000.3 MC/s  setup   0.72 s  total   5.01 s
+[ 26/108] pml            M  gpu            t10  fconst    6020.6 MC/s  setup   0.72 s  total   5.01 s
+[ 27/108] pml            M  gpu            t10  cache32    5929.4 MC/s  setup   0.86 s  total   5.16 s
+[ 28/108] pml            M  gpu            t10  fconst    5944.6 MC/s  setup   0.73 s  total   5.03 s
+[ 29/108] pml            M  gpu            t10  cache32    5921.7 MC/s  setup   0.74 s  total   5.03 s
+[ 30/108] pml            M  gpu            t10  fconst    5951.6 MC/s  setup   0.74 s  total   5.01 s
+[ 31/108] pml            L  gpu            t10  cache32    5948.1 MC/s  setup   2.37 s  total   7.49 s
+[ 32/108] pml            L  gpu            t10  fconst    5771.2 MC/s  setup   2.35 s  total   7.52 s
+[ 33/108] pml            L  gpu            t10  cache32    5873.6 MC/s  setup   2.40 s  total   7.59 s
+[ 34/108] pml            L  gpu            t10  fconst    5886.3 MC/s  setup   2.31 s  total   7.48 s
+[ 35/108] pml            L  gpu            t10  cache32    5850.6 MC/s  setup   2.36 s  total   7.51 s
+[ 36/108] pml            L  gpu            t10  fconst    5874.9 MC/s  setup   2.35 s  total   7.47 s
+[ 37/108] inhomogeneous  S  gpu            t10  cache32    4987.2 MC/s  setup   0.19 s  total   3.85 s
+[ 38/108] inhomogeneous  S  gpu            t10  fconst    5050.6 MC/s  setup   0.18 s  total   3.84 s
+[ 39/108] inhomogeneous  S  gpu            t10  cache32    5013.7 MC/s  setup   0.19 s  total   3.83 s
+[ 40/108] inhomogeneous  S  gpu            t10  fconst    5038.1 MC/s  setup   0.18 s  total   3.83 s
+[ 41/108] inhomogeneous  S  gpu            t10  cache32    5083.8 MC/s  setup   0.18 s  total   3.82 s
+[ 42/108] inhomogeneous  S  gpu            t10  fconst    5075.0 MC/s  setup   0.18 s  total   3.83 s
+[ 43/108] inhomogeneous  M  gpu            t10  cache32    5896.1 MC/s  setup   0.88 s  total   5.19 s
+[ 44/108] inhomogeneous  M  gpu            t10  fconst    5893.0 MC/s  setup   0.86 s  total   5.16 s
+[ 45/108] inhomogeneous  M  gpu            t10  cache32    5956.1 MC/s  setup   0.86 s  total   5.20 s
+[ 46/108] inhomogeneous  M  gpu            t10  fconst    5822.0 MC/s  setup   0.87 s  total   5.21 s
+[ 47/108] inhomogeneous  M  gpu            t10  cache32    5938.1 MC/s  setup   0.87 s  total   5.21 s
+[ 48/108] inhomogeneous  M  gpu            t10  fconst    5879.7 MC/s  setup   0.87 s  total   5.15 s
+[ 49/108] inhomogeneous  L  gpu            t10  cache32    6152.6 MC/s  setup   2.82 s  total   8.09 s
+[ 50/108] inhomogeneous  L  gpu            t10  fconst    6243.2 MC/s  setup   2.77 s  total   8.00 s
+[ 51/108] inhomogeneous  L  gpu            t10  cache32    6192.1 MC/s  setup   2.84 s  total   8.08 s
+[ 52/108] inhomogeneous  L  gpu            t10  fconst    6146.1 MC/s  setup   2.84 s  total   8.10 s
+[ 53/108] inhomogeneous  L  gpu            t10  cache32    6273.6 MC/s  setup   2.79 s  total   7.97 s
+[ 54/108] inhomogeneous  L  gpu            t10  fconst    6273.1 MC/s  setup   2.88 s  total   8.00 s
+[ 55/108] dispersive     S  gpu            t10  cache32    5278.6 MC/s  setup   0.18 s  total   3.83 s
+[ 56/108] dispersive     S  gpu            t10  fconst    5318.3 MC/s  setup   0.18 s  total   3.81 s
+[ 57/108] dispersive     S  gpu            t10  cache32    5284.7 MC/s  setup   0.19 s  total   3.84 s
+[ 58/108] dispersive     S  gpu            t10  fconst    5268.0 MC/s  setup   0.19 s  total   3.83 s
+[ 59/108] dispersive     S  gpu            t10  cache32    5323.4 MC/s  setup   0.19 s  total   3.82 s
+[ 60/108] dispersive     S  gpu            t10  fconst    5217.2 MC/s  setup   0.18 s  total   3.83 s
+[ 61/108] dispersive     M  gpu            t10  cache32    5657.1 MC/s  setup   1.02 s  total   5.30 s
+[ 62/108] dispersive     M  gpu            t10  fconst    5566.6 MC/s  setup   1.01 s  total   5.28 s
+[ 63/108] dispersive     M  gpu            t10  cache32    5579.4 MC/s  setup   1.01 s  total   5.29 s
+[ 64/108] dispersive     M  gpu            t10  fconst    5602.9 MC/s  setup   1.02 s  total   5.31 s
+[ 65/108] dispersive     M  gpu            t10  cache32    5549.6 MC/s  setup   1.01 s  total   5.30 s
+[ 66/108] dispersive     M  gpu            t10  fconst    5573.6 MC/s  setup   1.02 s  total   5.32 s
+[ 67/108] dispersive     L  gpu            t10  cache32    5295.3 MC/s  setup   3.60 s  total   8.77 s
+[ 68/108] dispersive     L  gpu            t10  fconst    5206.2 MC/s  setup   3.65 s  total   8.84 s
+[ 69/108] dispersive     L  gpu            t10  cache32    5357.2 MC/s  setup   3.68 s  total   8.88 s
+[ 70/108] dispersive     L  gpu            t10  fconst    5070.5 MC/s  setup   3.63 s  total   8.83 s
+[ 71/108] dispersive     L  gpu            t10  cache32    5033.7 MC/s  setup   3.59 s  total   8.78 s
+[ 72/108] dispersive     L  gpu            t10  fconst    5163.6 MC/s  setup   3.59 s  total   8.70 s
+[ 73/108] antenna        S  gpu            t10  cache32    4894.8 MC/s  setup   0.23 s  total   3.90 s
+[ 74/108] antenna        S  gpu            t10  fconst    4925.4 MC/s  setup   0.25 s  total   3.91 s
+[ 75/108] antenna        S  gpu            t10  cache32    4893.8 MC/s  setup   0.25 s  total   3.89 s
+[ 76/108] antenna        S  gpu            t10  fconst    4909.5 MC/s  setup   0.23 s  total   3.88 s
+[ 77/108] antenna        S  gpu            t10  cache32    4999.1 MC/s  setup   0.23 s  total   3.89 s
+[ 78/108] antenna        S  gpu            t10  fconst    4915.1 MC/s  setup   0.24 s  total   3.89 s
+[ 79/108] antenna        M  gpu            t10  cache32    5794.3 MC/s  setup   0.95 s  total   5.26 s
+[ 80/108] antenna        M  gpu            t10  fconst    5860.4 MC/s  setup   0.92 s  total   5.26 s
+[ 81/108] antenna        M  gpu            t10  cache32    5766.4 MC/s  setup   0.95 s  total   5.28 s
+[ 82/108] antenna        M  gpu            t10  fconst    5779.5 MC/s  setup   0.94 s  total   5.26 s
+[ 83/108] antenna        M  gpu            t10  cache32    5761.8 MC/s  setup   0.95 s  total   5.29 s
+[ 84/108] antenna        M  gpu            t10  fconst    5828.4 MC/s  setup   0.94 s  total   5.24 s
+[ 85/108] antenna        L  gpu            t10  cache32    6033.5 MC/s  setup   3.00 s  total   8.40 s
+[ 86/108] antenna        L  gpu            t10  fconst    6067.9 MC/s  setup   3.00 s  total   8.13 s
+[ 87/108] antenna        L  gpu            t10  cache32    6049.1 MC/s  setup   3.12 s  total   8.53 s
+[ 88/108] antenna        L  gpu            t10  fconst    6102.0 MC/s  setup   2.99 s  total   8.34 s
+[ 89/108] antenna        L  gpu            t10  cache32    6145.6 MC/s  setup   3.01 s  total   8.32 s
+[ 90/108] antenna        L  gpu            t10  fconst    6038.7 MC/s  setup   2.97 s  total   8.35 s
+[ 91/108] cylindrical    S  gpu            t10  cache32    5481.6 MC/s  setup   0.15 s  total   3.20 s
+[ 92/108] cylindrical    S  gpu            t10  fconst    5519.0 MC/s  setup   0.15 s  total   3.17 s
+[ 93/108] cylindrical    S  gpu            t10  cache32    5612.7 MC/s  setup   0.15 s  total   3.17 s
+[ 94/108] cylindrical    S  gpu            t10  fconst    5554.2 MC/s  setup   0.14 s  total   3.19 s
+[ 95/108] cylindrical    S  gpu            t10  cache32    5508.1 MC/s  setup   0.15 s  total   3.22 s
+[ 96/108] cylindrical    S  gpu            t10  fconst    5470.4 MC/s  setup   0.15 s  total   3.20 s
+[ 97/108] cylindrical    M  gpu            t10  cache32    6211.4 MC/s  setup   0.70 s  total   5.44 s
+[ 98/108] cylindrical    M  gpu            t10  fconst    6210.5 MC/s  setup   0.70 s  total   5.45 s
+[ 99/108] cylindrical    M  gpu            t10  cache32    6221.1 MC/s  setup   0.71 s  total   5.45 s
+[100/108] cylindrical    M  gpu            t10  fconst    6206.7 MC/s  setup   0.70 s  total   5.44 s
+[101/108] cylindrical    M  gpu            t10  cache32    6184.9 MC/s  setup   0.70 s  total   5.44 s
+[102/108] cylindrical    M  gpu            t10  fconst    6216.8 MC/s  setup   0.69 s  total   5.42 s
+[103/108] cylindrical    L  gpu            t10  cache32    6082.6 MC/s  setup   2.26 s  total   8.79 s
+[104/108] cylindrical    L  gpu            t10  fconst    6094.2 MC/s  setup   2.28 s  total   8.79 s
+[105/108] cylindrical    L  gpu            t10  cache32    6106.7 MC/s  setup   2.29 s  total   8.82 s
+[106/108] cylindrical    L  gpu            t10  fconst    6110.7 MC/s  setup   2.25 s  total   8.78 s
+[107/108] cylindrical    L  gpu            t10  cache32    6102.0 MC/s  setup   2.30 s  total   8.82 s
+[108/108] cylindrical    L  gpu            t10  fconst    6088.1 MC/s  setup   2.32 s  total   8.86 s
+
+cache32: openEMS v0.37.0-102-gba9224f (/Users/mattchan/opt/oems-cache32/bin/openEMS)
+case           size engine          thr  MCells timesteps      MC/s spread  setup s  total s  RSS MiB
+ideal          S    gpu              10    1.00     23088    6670.6   1.5%     0.13     3.77       88  trials kept tile 1
+ideal          M    gpu              10    8.00      3770    7373.5   0.8%     0.57     4.85      528  trials kept tile 2
+ideal          L    gpu              10   30.08      1274    7812.2   3.1%     1.94     7.32     1908  trials kept tile 1
+pml            S    gpu              10    1.00     16757    4801.0   1.2%     0.17     3.81      189  trials kept tile 1
+pml            M    gpu              10    8.00      3042    5929.4   1.3%     0.74     5.03     1002  trials kept tile 3
+pml            L    gpu              10   30.08       936    5873.6   1.7%     2.37     7.51     3190  trials kept tile 3
+inhomogeneous  S    gpu              10    0.97     17940    5013.7   1.9%     0.19     3.83      186  trials kept tile 1
+inhomogeneous  M    gpu              10    7.88      3120    5938.1   1.0%     0.87     5.20     1010  trials kept tile 2
+inhomogeneous  L    gpu              10   30.08       988    6192.1   2.0%     2.82     8.08     3239  trials kept tile 3
+dispersive     S    gpu              10    1.00     18447    5284.7   0.8%     0.19     3.83      166  trials kept tile 1
+dispersive     M    gpu              10    8.00      2847    5579.4   1.9%     1.01     5.30     1164  trials kept tile 3
+dispersive     L    gpu              10   30.08       845    5295.3   6.1%     3.60     8.78     4230  trials kept tile 3
+antenna        S    gpu              10    0.97     17628    4894.8   2.1%     0.23     3.89      215  trials kept tile 1
+antenna        M    gpu              10    7.88      3016    5766.4   0.6%     0.95     5.28     1132  trials kept tile 2
+antenna        L    gpu              10   30.08       988    6049.1   1.9%     3.01     8.40     3287  trials kept tile 3
+cylindrical    S    gpu              10    1.03     16416    5508.1   2.4%     0.15     3.20      111
+cylindrical    M    gpu              10    8.12      3448    6211.4   0.6%     0.70     5.44      794  trials kept tile 2
+cylindrical    L    gpu              10   29.51      1294    6102.0   0.4%     2.29     8.82     2946  trials kept tile 3
+
+fconst: openEMS v0.37.0-104-g01104a8 (/Users/mattchan/opt/oems-fconst/bin/openEMS)
+case           size engine          thr  MCells timesteps      MC/s spread  setup s  total s  RSS MiB
+ideal          S    gpu              10    1.00     23270    6742.1   0.2%     0.13     3.76       88  trials kept tile 1
+ideal          M    gpu              10    8.00      3744    7349.6   1.4%     0.57     4.85      528  trials kept tile 2
+ideal          L    gpu              10   30.08      1261    7722.8   3.4%     1.95     7.33     1908  trials kept tile 1
+pml            S    gpu              10    1.00     16718    4776.8   0.9%     0.16     3.81      193  trials kept tile 1
+pml            M    gpu              10    8.00      3081    5951.6   1.3%     0.73     5.01     1001  trials kept tile 3
+pml            L    gpu              10   30.08       923    5874.9   2.0%     2.35     7.48     3190  trials kept tile 3
+inhomogeneous  S    gpu              10    0.97     18096    5050.6   0.7%     0.18     3.83      182  trials kept tile 1
+inhomogeneous  M    gpu              10    7.88      3068    5879.7   1.2%     0.87     5.16     1010  trials kept tile 2
+inhomogeneous  L    gpu              10   30.08       988    6243.2   2.0%     2.84     8.00     3248  trials kept tile 3
+dispersive     S    gpu              10    1.00     18447    5268.0   1.9%     0.18     3.83      165  trials kept tile 1
+dispersive     M    gpu              10    8.00      2847    5573.6   0.6%     1.02     5.31     1170  trials kept tile 3
+dispersive     L    gpu              10   30.08       832    5163.6   2.6%     3.63     8.83     4234  trials kept tile 1
+antenna        S    gpu              10    0.97     17628    4915.1   0.3%     0.24     3.89      210  trials kept tile 1
+antenna        M    gpu              10    7.88      3016    5828.4   1.4%     0.94     5.26     1139  trials kept tile 2
+antenna        L    gpu              10   30.08       988    6067.9   1.0%     2.99     8.34     3295  trials kept tile 3
+cylindrical    S    gpu              10    1.03     16200    5519.0   1.5%     0.15     3.19      110
+cylindrical    M    gpu              10    8.12      3448    6210.5   0.2%     0.70     5.44      794  trials kept tile 2
+cylindrical    L    gpu              10   29.51      1294    6094.2   0.4%     2.28     8.79     2951  trials kept tile 3
+
+compare cache32 (A) with fconst (B)
+  A: openEMS v0.37.0-102-gba9224f, Apple M4 Max, 10 cores, macOS-27.2.1-arm64-arm-64bit, 2026-12-15T04:16:47
+  B: openEMS v0.37.0-104-g01104a8, Apple M4 Max, 10 cores, macOS-27.2.1-arm64-arm-64bit, 2026-12-15T04:16:47
+case           size engine         thr A/B    A MC/s    B MC/s    B/A  spread   change setup B/A  probes
+ideal          S    gpu              10/10    6670.6    6742.1  1.011    1.5%    noise      1.03  identical
+ideal          M    gpu              10/10    7373.5    7349.6  0.997    1.4%    noise      0.99  identical
+ideal          L    gpu              10/10    7812.2    7722.8  0.989    3.4%    noise      1.00  identical
+pml            S    gpu              10/10    4801.0    4776.8  0.995    1.2%    noise      0.95  identical
+pml            M    gpu              10/10    5929.4    5951.6  1.004    1.3%    noise      0.99  identical
+pml            L    gpu              10/10    5873.6    5874.9  1.000    2.0%    noise      0.99  identical
+inhomogeneous  S    gpu              10/10    5013.7    5050.6  1.007    1.9%    noise      0.98  identical
+inhomogeneous  M    gpu              10/10    5938.1    5879.7  0.990    1.2%    noise      1.00  identical
+inhomogeneous  L    gpu              10/10    6192.1    6243.2  1.008    2.0%    noise      1.01  identical
+dispersive     S    gpu              10/10    5284.7    5268.0  0.997    1.9%    noise      0.98  identical
+dispersive     M    gpu              10/10    5579.4    5573.6  0.999    1.9%    noise      1.01  identical
+dispersive     L    gpu              10/10    5295.3    5163.6  0.975    6.1%    noise      1.01  identical
+antenna        S    gpu              10/10    4894.8    4915.1  1.004    2.1%    noise      1.05  identical
+antenna        M    gpu              10/10    5766.4    5828.4  1.011    1.4%    noise      0.99  identical
+antenna        L    gpu              10/10    6049.1    6067.9  1.003    1.9%    noise      1.00  identical
+cylindrical    S    gpu              10/10    5508.1    5519.0  1.002    2.4%    noise      0.97  identical
+cylindrical    M    gpu              10/10    6211.4    6210.5  1.000    0.6%    noise      0.99  identical
+cylindrical    L    gpu              10/10    6102.0    6094.2  0.999    0.4%    noise      0.99  identical
+
+results: /Users/mattchan/opt/src/openEMS-fast/perf/runs/1215-0321-cache32-vs-fconst/result.json
+background CPU during the run: mean 77%, max 0% (100% = one core); GPU busy mean 87% (incl. setup gaps)

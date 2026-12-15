@@ -71,3 +71,46 @@ A thread updating 2 or 4 consecutive nodes along z, or 2/4/8 along x (register r
 neighbours), variants of cache32 on 4 cases x S/M/L: every variant slower, z2 -5..-17 %, x2
 -3..-9 %, z4/x4/x8 -5..-38 %, results identical. The kernels are latency bound: more threads in
 flight beat fewer loads per thread. Code removed. Run: `runs/*-cache32-coarsen.log`.
+
+## 5. Cell-model arguments from constant memory — dropped
+
+CM_Field read through a `constant` reference instead of a per-thread copy. Gate PASS, A/B
+cache32 vs fconst: noise in all 18 (-2.5..+1.1 %, spreads 0.4-6 %). Reverted.
+Run: `runs/1215-0321-cache32-vs-fconst.log` (load not clean: 11 % of samples >2 cores from
+desktop apps; a gain of the size that matters would still show).
+
+## Profile (Metal System Trace, fconst, steady state after the tile trials)
+
+`perf/profile.sh`, `perf/profile_summary.py`. Per command buffer (the backend commits one per batch
+of timesteps and waits for it):
+
+| model | buffers | mean buffer | GPU busy | gap median / p90 |
+|---|---|---|---|---|
+| pml L (30 M cells) | 215 | 32.5 ms | 96.4 % | 0.56 / 2.3 ms |
+| antenna M (8 M) | 432 | 15.8 ms | 96.6 % | 0.35 / 1.2 ms |
+
+So ~3.5 % of the time the GPU waits for the host between batches (probe readout and encoding);
+the rest is inside the kernels. The default counter set of xctrace records only "RT Unit Active",
+so no per-kernel bandwidth from the command line (needs an Instruments template with the
+"Performance Limiters" counter set). Estimated traffic: a flat sweep moves >= ~76 B per cell and
+timestep (V, I, index, read and write), so 7.8 GMC/s on ideal L would be ~590 GB/s, above the
+546 GB/s of DRAM: the temporal blocking already serves part of it from the cache. Remaining
+levers: bytes per cell (16-bit storage, opt-in), overlap of host work with the GPU (~3.5 %).
+
+## 6. 16-bit field storage (opt-in, not exact) — not viable as is
+
+Emulated in `OPENEMS_METAL_PRECISION` (fields rounded to 16 bit after every update, arithmetic in
+float; branch `perf/prec-experiment`), physics checks of the algorithm thread
+(`runs/1215-prec-physics.txt`):
+
+| storage | cavity h=2 / 1 mm, freq. error | slab h=0.5 mm, max abs R/T error |
+|---|---|---|
+| fp32 | 8e-4 / 2e-4 (mesh dispersion only) | 3.3e-3 / 2.6e-3 |
+| fp16 | 2.3e-1 / 7.5e-2 | 9.5 / 11 (diverged: currents underflow) |
+| fp16, currents x Z0 | 7.8e-2 / 6.8e-2 | 5.7e-2 / 7.6e-2 |
+| bf16 | 6.9e-4 / 1.1e-1 | 1.2e-1 / 3.1e-1 |
+
+Engine_Compare (fp16): excitation fields off by up to 10 %. The update adds a small increment to
+the stored value every timestep; with 8-11 bit mantissas the increments are rounded away
+(stagnation), so the error is 10-100x the mesh's own. A 16-bit layout would need a 32-bit
+accumulator per node (no saving) or a reformulation; dropped.
