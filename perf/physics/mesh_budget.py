@@ -31,7 +31,7 @@ def main():
         lo_hi['lo'], lo_hi['hi'] = list(lo), list(hi)
         return fin(self, lo, hi, *k, **kw)
     ble_antenna.Scene.finish = spy
-    s = ha.case(a.case)
+    s = ha.case(a.case) if hasattr(ha, 'case') else ha.CASES[a.case]()
     L = [np.array(s.mesh.GetLines(ax)) for ax in 'xyz']
     d = [np.diff(l) for l in L]
     n = [len(x) for x in d]
