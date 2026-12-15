@@ -64,3 +64,10 @@ Background load: mean 137 %, one burst to 13 cores (another job on the Mac), the
 keeps both sides alike. Run: `runs/1215-0137-c1-vs-cache32.log`.
 
 The coarsening switch (OPENEMS_METAL_COARSEN, default off) rides along in this build, untested yet.
+
+## 4. Several nodes per thread (coarsening) — dropped
+
+A thread updating 2 or 4 consecutive nodes along z, or 2/4/8 along x (register reuse of the
+neighbours), variants of cache32 on 4 cases x S/M/L: every variant slower, z2 -5..-17 %, x2
+-3..-9 %, z4/x4/x8 -5..-38 %, results identical. The kernels are latency bound: more threads in
+flight beat fewer loads per thread. Code removed. Run: `runs/*-cache32-coarsen.log`.

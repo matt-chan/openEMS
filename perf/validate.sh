@@ -11,6 +11,7 @@ set -o pipefail
 name=${1:?name}; arith=${2:-}
 here=$(cd "$(dirname "$0")" && pwd)
 py=$HOME/opt/openEMS-native/venv/bin/python
+"$here/algo_first.sh"
 mkdir -p "$here/validation"
 log="$here/validation/$name.txt"
 work=$(mktemp -d)

@@ -90,19 +90,8 @@ struct GPU_Backend_Metal::Impl
 	{
 		static const char* names[2][2][2] = {{{"cm_currents32", "cm_currents32_a32"}, {"cm_currents16", "cm_currents16_a32"}},
 		                                     {{"cm_voltages32", "cm_voltages32_a32"}, {"cm_voltages16", "cm_voltages16_a32"}}};
-		if (cm_a32 && !coarsen.empty())
-		{
-			std::string& n = coarse_names[voltages];
-			if (n.empty())
-				n = std::string(names[voltages][cm_index16][1]) + "_" + coarsen;
-			return n.c_str();
-		}
 		return names[voltages][cm_index16][cm_a32];
 	}
-	//! OPENEMS_METAL_COARSEN: z2, z4, x2, x4, x8 (measurements; only with the 32-bit index arithmetic), the nodes per thread
-	std::string coarsen;
-	unsigned int cz = 1, cx = 1;
-	mutable std::string coarse_names[2];
 	id<MTLBuffer> cm_index[2];
 	CM_Field cm_field[2];
 

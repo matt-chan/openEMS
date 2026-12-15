@@ -8,7 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 py=$HOME/opt/openEMS-native/venv/bin/python
 dir="$here/runs/$(date +%m%d-%H%M)-$base-vs-$cand"
 mkdir -p "$here/runs"
-touch "$here/BENCHING"; "$here/idle.sh" wait "${IDLE_MAX:-100}" "${IDLE_TIMEOUT:-1800}" | tee "$dir.load" || { rm -f "$here/BENCHING"; exit 1; }
+"$here/algo_first.sh"; touch "$here/BENCHING"; "$here/idle.sh" wait "${IDLE_MAX:-100}" "${IDLE_TIMEOUT:-1800}" | tee "$dir.load" || { rm -f "$here/BENCHING"; exit 1; }
 "$here/idle.sh" watch "$dir.load" & watcher=$!
 # the lock other work on this Mac honours (no heavy jobs while it exists)
 echo "$$ $(date '+%F %T') $dir" > "$here/BENCHING"

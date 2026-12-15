@@ -50,42 +50,6 @@ CM_UPDATE_KERNEL(cm_voltages32_a32, cm_update_voltages, uint, uint)
 CM_UPDATE_KERNEL(cm_currents16_a32, cm_update_currents, ushort, uint)
 CM_UPDATE_KERNEL(cm_currents32_a32, cm_update_currents, uint, uint)
 
-// Coarsened variants (measurements, OPENEMS_METAL_COARSEN): a thread updates CZ consecutive nodes along z and CX along x,
-// in order, the same operations per node
-#define CM_UPDATE_KERNEL_C(name, update, Index, A, CZ, CX) \
-kernel void name(device float* X [[buffer(0)]], device const float* Y [[buffer(1)]], device const Index* index [[buffer(2)]], \
-                 constant CM_Field& field [[buffer(3)]], constant CM_Grid& G [[buffer(4)]], constant CM_Box& B [[buffer(5)]], \
-                 uint3 gid [[thread_position_in_grid]]) \
-{ \
-	const uint y = B.y0 + gid.y; \
-	if (y>=B.y1) \
-		return; \
-	const CM_Field F = field; \
-	for (uint cx=0; cx<CX; ++cx) \
-	{ \
-		const uint x = B.x0 + gid.z*CX + cx; \
-		if (x>=B.x1) \
-			break; \
-		for (uint cz=0; cz<CZ; ++cz) \
-		{ \
-			const uint z = B.z0 + gid.x*CZ + cz; \
-			if (z>=B.z1) \
-				break; \
-			update<Index, A>(X, Y, index, F, G.nx, G.ny, G.nz, x, y, z); \
-		} \
-	} \
-}
-#define CM_UPDATE_KERNELS_C(suffix, CZ, CX) \
-CM_UPDATE_KERNEL_C(cm_voltages16_a32_##suffix, cm_update_voltages, ushort, uint, CZ, CX) \
-CM_UPDATE_KERNEL_C(cm_voltages32_a32_##suffix, cm_update_voltages, uint, uint, CZ, CX) \
-CM_UPDATE_KERNEL_C(cm_currents16_a32_##suffix, cm_update_currents, ushort, uint, CZ, CX) \
-CM_UPDATE_KERNEL_C(cm_currents32_a32_##suffix, cm_update_currents, uint, uint, CZ, CX)
-CM_UPDATE_KERNELS_C(z2, 2, 1)
-CM_UPDATE_KERNELS_C(z4, 4, 1)
-CM_UPDATE_KERNELS_C(x2, 1, 2)
-CM_UPDATE_KERNELS_C(x4, 1, 4)
-CM_UPDATE_KERNELS_C(x8, 1, 8)
-
 //! The points [r.x, r.y) of a point operation that the filter passes, in parallel; and in order (points sharing a field value)
 #define CM_POINT_KERNELS(name, Op) \
 kernel void name(constant Op& op [[buffer(0)]], constant ulong2& r [[buffer(1)]], constant CM_PointFilter& filter [[buffer(2)]], \
