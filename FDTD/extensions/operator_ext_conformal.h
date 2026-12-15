@@ -68,7 +68,7 @@ protected:
 	size_t m_numEdges[2] = {0, 0};     //!< partial edges, partial faces
 	size_t m_numClamped = 0;           //!< faces with the minimum fraction
 	double m_EMin = 0.02, m_AMin = 0.2;
-	unsigned int m_Samples = 16;       //!< points along an edge, per direction of a face
+	unsigned int m_FaceSamples = 8;    //!< lines across a face (each, as an edge: 9 points and the crossings by bisection)
 	double m_dT0 = 0, m_dTPower = 0;   //!< the timestep of the mesh, the one of the cut cells (power iteration)
 	//! the largest eigenvalue of the circuit's update on the edges in [lo, hi] (squared highest angular frequency)
 	double MaxEigenvalue(const unsigned int lo[3], const unsigned int hi[3]) const;

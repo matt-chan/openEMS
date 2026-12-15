@@ -34,12 +34,14 @@ def energy_check(log):
     peak to the end (a stable lossy run decays; a late instability shows as growth) """
     e = [float(v) for v in re.findall(r'Energy: ~([0-9.eE+-]+)', log)]
     ended = 'end-criteria' in log and 'reached after' in log
-    if not e:
-        return dict(ended=ended, decay_db=None, growth_db=None, unstable=None)
+    m = re.search(r'end-criteria of .* reached after \d+ timesteps \(([-0-9.]+)dB\)', log)
+    if not e:   # a short run: no progress lines
+        return dict(ended=ended, decay_db=-float(m.group(1)) if m else float('nan'), growth_db=0.0, unstable=False)
     import math
     k = max(range(len(e)), key=lambda i: e[i])
     tail = e[k:]
     lo = min(tail)
     db = lambda a, b: 10 * math.log10(a / b) if a > 0 and b > 0 else float('inf')
     growth = db(tail[-1], lo) if lo > 0 else 0.0
-    return dict(ended=ended, decay_db=db(e[k], tail[-1]), growth_db=growth, unstable=bool(growth > 3.0))
+    decay = -float(m.group(1)) if m else db(e[k], tail[-1])
+    return dict(ended=ended, decay_db=decay, growth_db=growth, unstable=bool(growth > 3.0))

@@ -55,7 +55,7 @@ Operator_Ext_Conformal::Operator_Ext_Conformal(Operator* op) : Operator_Extensio
 {
 	m_EMin = EnvDouble("OPENEMS_CONFORMAL_EMIN", m_EMin);
 	m_AMin = EnvDouble("OPENEMS_CONFORMAL_AMIN", m_AMin);
-	m_Samples = std::max(2, (int)EnvDouble("OPENEMS_CONFORMAL_SAMPLES", m_Samples));
+	m_FaceSamples = std::max(2, (int)EnvDouble("OPENEMS_CONFORMAL_FACE_SAMPLES", m_FaceSamples));
 }
 
 bool Operator_Ext_Conformal::BuildECExtension(double& dT)
@@ -98,7 +98,7 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 	if (!any)
 		return false;
 
-	const unsigned int S = m_Samples;
+	const unsigned int SF = m_FaceSamples;
 	const double emin = m_EMin, amin = m_AMin;
 	struct Change {unsigned int pos[3]; uint8_t n; uint8_t kind; float frac;};   // kind 0: edge, 1: face
 	std::vector<std::vector<Change> > found(op->GetBuildThreads());
@@ -120,22 +120,45 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 				auto inMetal = [&](const double* p) {
 					return IsConformal(CSX->GetPropertyByCoordPriority(p, vPrims, false));
 				};
+				// the free fraction of the segment [x0, x1] along d through p: 9 points, the crossings between
+				// them by bisection (a feature narrower than an eighth of the segment may be missed)
+				auto lineFree = [&](double* p, int d, double x0, double x1) {
+					const int N = 8;
+					bool m[N+1];
+					for (int i=0; i<=N; ++i)
+					{
+						p[d] = x0 + (x1-x0)*i/N;
+						m[i] = inMetal(p);
+					}
+					double free = 0;
+					const double w = (x1-x0)/N;
+					for (int i=0; i<N; ++i)
+					{
+						if (m[i]==m[i+1])
+						{
+							free += m[i] ? 0 : w;
+							continue;
+						}
+						double a = x0 + w*i, b = a + w;   // m(a) = m[i], m(b) = m[i+1]
+						for (int k=0; k<8; ++k)
+						{
+							p[d] = 0.5*(a+b);
+							if (inMetal(p)==m[i])
+								a = p[d];
+							else
+								b = p[d];
+						}
+						const double x = 0.5*(a+b) - (x0 + w*i);
+						free += m[i] ? (w-x) : x;
+					}
+					return free/(x1-x0);
+				};
 				// the free fraction of the edge d at q (below emin: none, it is PEC)
 				auto edgeFree = [&](int d, const unsigned int* q) {
 					double e[3];
-					const double x0 = op->GetDiscLine(d, q[d]), x1 = op->GetDiscLine(d, q[d]+1);
 					e[(d+1)%3] = op->GetDiscLine((d+1)%3, q[(d+1)%3]);
 					e[(d+2)%3] = op->GetDiscLine((d+2)%3, q[(d+2)%3]);
-					auto count = [&](unsigned int n) {
-						unsigned int free = 0;
-						for (unsigned int s=0; s<n; ++s)
-						{
-							e[d] = x0 + (x1-x0)*(s+0.5)/n;
-							free += !inMetal(e);
-						}
-						return free;
-					};
-					const float f = (float)count(S)/S;
+					const float f = (float)lineFree(e, d, op->GetDiscLine(d, q[d]), op->GetDiscLine(d, q[d]+1));
 					return (f<emin) ? 0.0f : f;
 				};
 				for (pos[2]=lo[2]; pos[2]<=hi[2]; ++pos[2])
@@ -160,24 +183,18 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 							const double a0 = op->GetDiscLine(nP, pos[nP]), a1 = op->GetDiscLine(nP, pos[nP]+1);
 							const double b0 = op->GetDiscLine(nPP, pos[nPP]), b1 = op->GetDiscLine(nPP, pos[nPP]+1);
 							c[n] = op->GetDiscLine(n, pos[n]);
-							auto count = [&](unsigned int m) {
-								unsigned int free = 0;
-								for (unsigned int s=0; s<m; ++s)
-								{
-									c[nP] = a0 + (a1-a0)*(s+0.5)/m;
-									for (unsigned int t=0; t<m; ++t)
-									{
-										c[nPP] = b0 + (b1-b0)*(t+0.5)/m;
-										free += !inMetal(c);
-									}
-								}
-								return free;
-							};
-							const unsigned int free = count(S);
+							// the mean of SF lines along nPP, at the centres of SF strips across nP
+							double area = 0;
+							for (unsigned int k=0; k<SF; ++k)
+							{
+								c[nP] = a0 + (a1-a0)*(k+0.5)/SF;
+								area += lineFree(c, nPP, b0, b1);
+							}
+							const float free = (float)(area/SF);
 							c[nP] = 0.5*(a0+a1);
 							c[nPP] = 0.5*(b0+b1);
-							if ((free<S*S) && !inLumped(c))
-								out.push_back({{pos[0], pos[1], pos[2]}, (uint8_t)n, 1, (float)free/(S*S)});
+							if ((free<1) && !inLumped(c))
+								out.push_back({{pos[0], pos[1], pos[2]}, (uint8_t)n, 1, free});
 						}
 					}
 			}
