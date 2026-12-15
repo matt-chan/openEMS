@@ -126,13 +126,16 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 					const double x0 = op->GetDiscLine(d, q[d]), x1 = op->GetDiscLine(d, q[d]+1);
 					e[(d+1)%3] = op->GetDiscLine((d+1)%3, q[(d+1)%3]);
 					e[(d+2)%3] = op->GetDiscLine((d+2)%3, q[(d+2)%3]);
-					unsigned int free = 0;
-					for (unsigned int s=0; s<S; ++s)
-					{
-						e[d] = x0 + (x1-x0)*(s+0.5)/S;
-						free += !inMetal(e);
-					}
-					const float f = (float)free/S;
+					auto count = [&](unsigned int n) {
+						unsigned int free = 0;
+						for (unsigned int s=0; s<n; ++s)
+						{
+							e[d] = x0 + (x1-x0)*(s+0.5)/n;
+							free += !inMetal(e);
+						}
+						return free;
+					};
+					const float f = (float)count(S)/S;
 					return (f<emin) ? 0.0f : f;
 				};
 				for (pos[2]=lo[2]; pos[2]<=hi[2]; ++pos[2])
@@ -157,16 +160,20 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 							const double a0 = op->GetDiscLine(nP, pos[nP]), a1 = op->GetDiscLine(nP, pos[nP]+1);
 							const double b0 = op->GetDiscLine(nPP, pos[nPP]), b1 = op->GetDiscLine(nPP, pos[nPP]+1);
 							c[n] = op->GetDiscLine(n, pos[n]);
-							unsigned int free = 0;
-							for (unsigned int s=0; s<S; ++s)
-							{
-								c[nP] = a0 + (a1-a0)*(s+0.5)/S;
-								for (unsigned int t=0; t<S; ++t)
+							auto count = [&](unsigned int m) {
+								unsigned int free = 0;
+								for (unsigned int s=0; s<m; ++s)
 								{
-									c[nPP] = b0 + (b1-b0)*(t+0.5)/S;
-									free += !inMetal(c);
+									c[nP] = a0 + (a1-a0)*(s+0.5)/m;
+									for (unsigned int t=0; t<m; ++t)
+									{
+										c[nPP] = b0 + (b1-b0)*(t+0.5)/m;
+										free += !inMetal(c);
+									}
 								}
-							}
+								return free;
+							};
+							const unsigned int free = count(S);
 							c[nP] = 0.5*(a0+a1);
 							c[nPP] = 0.5*(b0+b1);
 							if ((free<S*S) && !inLumped(c))
@@ -180,6 +187,7 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 	for (const std::vector<Change>& v : found)
 		for (const Change& ch : v)
 		{
+			m_Cut.push_back({{ch.pos[0], ch.pos[1], ch.pos[2]}});
 			const int n = ch.n;
 			const unsigned int* pos = ch.pos;
 			if (ch.kind==0)
@@ -234,129 +242,164 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 
 double Operator_Ext_Conformal::MaxEigenvalue(const unsigned int lo[3], const unsigned int hi[3]) const
 {
-	// the largest eigenvalue of C^-1 K^T L^-1 K on the voltages of the edges inside [lo, hi] (the others 0): the
-	// square of the highest angular frequency of the circuit there, by power iteration; the leapfrog update is
-	// stable below dT = 2/sqrt(lambda)
+	// the largest eigenvalue of C^-1 K^T L^-1 K on the voltages of the edges near the cut cells (the others 0):
+	// the square of the highest angular frequency of the circuit there, by power iteration; the leapfrog
+	// update is stable below dT = 2/sqrt(lambda). The nodes: those within 2 lines of a changed edge or face.
 	Operator* op = m_Op;
-	const unsigned int N[3] = {hi[0]-lo[0]+1, hi[1]-lo[1]+1, hi[2]-lo[2]+1};
+	const long N[3] = {hi[0]-lo[0]+1, hi[1]-lo[1]+1, hi[2]-lo[2]+1};
 	const size_t num = (size_t)N[0]*N[1]*N[2];
-	auto idx = [&](unsigned int x, unsigned int y, unsigned int z) {return ((size_t)x*N[1] + y)*N[2] + z;};
-	std::vector<double> C[3], iL[3], V[3], I[3], W[3];
-	for (int n=0; n<3; ++n)
+	const long sx = N[1]*N[2], sy = N[2];
+	const long stride[3] = {sx, sy, 1};
+	auto idx = [&](long x, long y, long z) {return (size_t)((x*N[1] + y)*N[2] + z);};
+
+	// the active nodes: the cut ones, grown by 2 along each axis
+	std::vector<uint8_t> mark(num, 0);
+	for (const Pos& c : m_Cut)
+		if ((c.p[0]>=lo[0]) && (c.p[0]<=hi[0]) && (c.p[1]>=lo[1]) && (c.p[1]<=hi[1]) && (c.p[2]>=lo[2]) && (c.p[2]<=hi[2]))
+			mark[idx(c.p[0]-lo[0], c.p[1]-lo[1], c.p[2]-lo[2])] = 1;
+	for (int d=0; d<3; ++d)
+		for (int pass=0; pass<2; ++pass)
+		{
+			std::vector<uint8_t> next(mark);
+			for (size_t i=0; i<num; ++i)
+				if (mark[i])
+				{
+					const long q = (long)(i/stride[d]) % N[d];
+					if (q>0)
+						next[i-stride[d]] = 1;
+					if (q+1<N[d])
+						next[i+stride[d]] = 1;
+				}
+			mark.swap(next);
+		}
+	std::vector<int32_t> cid(num, -1);
+	std::vector<size_t> act;
+	for (size_t i=0; i<num; ++i)
+		if (mark[i])
+		{
+			cid[i] = (int32_t)act.size();
+			act.push_back(i);
+		}
+	mark.clear(); mark.shrink_to_fit();
+	const size_t na = act.size();
+	if (na==0)
+		return 0;
+
+	std::vector<float> C(3*na, 0), iL(3*na, 0);
+	std::vector<double> V(3*na, 0), I(3*na, 0), W(3*na, 0);
+	std::vector<int32_t> nb(6*na, -1);   // the active neighbours +x, +y, +z, -x, -y, -z
+	for (size_t j=0; j<na; ++j)
 	{
-		C[n].assign(num, 0); iL[n].assign(num, 0); V[n].assign(num, 0); I[n].assign(num, 0); W[n].assign(num, 0);
+		const size_t i = act[j];
+		const long q[3] = {(long)(i/sx), (long)((i/sy)%N[1]), (long)(i%N[2])};
+		unsigned int pos[3];
+		for (int k=0; k<3; ++k)
+			pos[k] = lo[k] + q[k];
+		for (int d=0; d<3; ++d)
+		{
+			if (q[d]+1<N[d])
+				nb[6*j+d] = cid[i+stride[d]];
+			if (q[d]>0)
+				nb[6*j+3+d] = cid[i-stride[d]];
+		}
+		for (int n=0; n<3; ++n)
+		{
+			const int nP = (n+1)%3, nPP = (n+2)%3;
+			if (q[n]+1<N[n])
+			{
+				C[3*j+n] = op->GetEC(Operator::EC_CAP, n, pos);
+				V[3*j+n] = (C[3*j+n]>0) ? 1.0 + 0.1*((i*2654435761u + n) % 97)/97.0 : 0;   // a start with every mode in it
+			}
+			if ((q[nP]+1<N[nP]) && (q[nPP]+1<N[nPP]))
+			{
+				const double L = op->GetEC(Operator::EC_IND, n, pos);
+				iL[3*j+n] = (L>0) ? 1/L : 0;
+			}
+		}
 	}
-	unsigned int pos[3], p[3];
-	for (p[0]=0; p[0]<N[0]; ++p[0])
-		for (p[1]=0; p[1]<N[1]; ++p[1])
-			for (p[2]=0; p[2]<N[2]; ++p[2])
+	cid.clear(); cid.shrink_to_fit();
+	// the edges this extension makes PEC stay 0
+	{
+		std::vector<int32_t> look;   // via a sorted search over act
+		for (const Edge& e : m_PEC)
+		{
+			if ((e.pos[0]<lo[0]) || (e.pos[0]>hi[0]) || (e.pos[1]<lo[1]) || (e.pos[1]>hi[1]) || (e.pos[2]<lo[2]) || (e.pos[2]>hi[2]))
+				continue;
+			const size_t i = idx(e.pos[0]-lo[0], e.pos[1]-lo[1], e.pos[2]-lo[2]);
+			auto it = std::lower_bound(act.begin(), act.end(), i);
+			if ((it==act.end()) || (*it!=i))
+				continue;
+			const size_t j = it - act.begin();
+			C[3*j+e.n] = 0;
+			V[3*j+e.n] = 0;
+		}
+	}
+
+	auto val = [](const std::vector<double>& F, int32_t j, int n) {return (j<0) ? 0.0 : F[3*(size_t)j+n];};
+	double lambda = 0, last = 0;
+	int it = 0;
+	const int iterations = (int)EnvDouble("OPENEMS_CONFORMAL_ITER", 1000);
+	const unsigned int T = op->GetBuildThreads();
+	std::vector<double> part(3*T);
+	for (it=0; it<iterations; ++it)
+	{
+		std::fill(part.begin(), part.end(), 0.0);
+		// I = L^-1 K V on the faces; num = V^T K^T L^-1 K V
+		op->ParallelFor(na, [&](unsigned int t, size_t b, size_t e) {
+			for (size_t j=b; j<e; ++j)
 				for (int n=0; n<3; ++n)
 				{
+					const float il = iL[3*j+n];
+					if (il==0)
+						continue;
 					const int nP = (n+1)%3, nPP = (n+2)%3;
-					for (int k=0; k<3; ++k)
-						pos[k] = lo[k] + p[k];
-					const size_t i = idx(p[0], p[1], p[2]);
-					if (p[n]+1<N[n])
-					{
-						C[n][i] = op->GetEC(Operator::EC_CAP, n, pos);
-						V[n][i] = (C[n][i]>0) ? 1.0 + 0.1*((i*2654435761u + n) % 97)/97.0 : 0;   // a start with every mode in it
-					}
-					if ((p[nP]+1<N[nP]) && (p[nPP]+1<N[nPP]))
-					{
-						const double L = op->GetEC(Operator::EC_IND, n, pos);
-						iL[n][i] = (L>0) ? 1/L : 0;
-					}
+					const double k = V[3*j+nP] - val(V, nb[6*j+nPP], nP) - V[3*j+nPP] + val(V, nb[6*j+nP], nPP);
+					I[3*j+n] = il*k;
+					part[3*t] += k*k*il;
 				}
-
-	// the edges this extension makes PEC stay 0
-	for (const Edge& e : m_PEC)
-	{
-		if ((e.pos[0]<lo[0]) || (e.pos[0]>hi[0]) || (e.pos[1]<lo[1]) || (e.pos[1]>hi[1]) || (e.pos[2]<lo[2]) || (e.pos[2]>hi[2]))
-			continue;
-		const size_t i = idx(e.pos[0]-lo[0], e.pos[1]-lo[1], e.pos[2]-lo[2]);
-		C[e.n][i] = 0;
-		V[e.n][i] = 0;
-	}
-
-	double lambda = 0;
-	const int iterations = (int)EnvDouble("OPENEMS_CONFORMAL_ITER", 600);
-	std::vector<double> part(2*op->GetBuildThreads());
-	for (int it=0; it<iterations; ++it)
-	{
-		// I = L^-1 K V on the faces; num = V^T K^T L^-1 K V
-		std::fill(part.begin(), part.end(), 0.0);
-		op->ParallelFor(N[0], [&](unsigned int t, size_t b, size_t e) {
-			for (unsigned int x=b; x<e; ++x)
-				for (unsigned int y=0; y<N[1]; ++y)
-					for (unsigned int z=0; z<N[2]; ++z)
-					{
-						const unsigned int q[3] = {x, y, z};
-						const size_t i = idx(x, y, z);
-						for (int n=0; n<3; ++n)
-						{
-							if (iL[n][i]==0)
-								continue;
-							const int nP = (n+1)%3, nPP = (n+2)%3;
-							unsigned int a[3] = {q[0], q[1], q[2]}, c[3] = {q[0], q[1], q[2]};
-							++a[nPP]; ++c[nP];
-							const double k = V[nP][i] - V[nP][idx(a[0], a[1], a[2])] - V[nPP][i] + V[nPP][idx(c[0], c[1], c[2])];
-							I[n][i] = iL[n][i]*k;
-							part[2*t] += k*k*iL[n][i];
-						}
-					}
 		});
 		// W = C^-1 K^T I on the edges; den = V^T C V
-		op->ParallelFor(N[0], [&](unsigned int t, size_t b, size_t e) {
-			for (unsigned int x=b; x<e; ++x)
-				for (unsigned int y=0; y<N[1]; ++y)
-					for (unsigned int z=0; z<N[2]; ++z)
-					{
-						const unsigned int q[3] = {x, y, z};
-						const size_t i = idx(x, y, z);
-						for (int n=0; n<3; ++n)
-						{
-							if (C[n][i]==0)
-								continue;
-							const int nP = (n+1)%3, nPP = (n+2)%3;
-							double k = I[nPP][i] - I[nP][i];
-							if (q[nP]>0)
-							{
-								unsigned int a[3] = {q[0], q[1], q[2]};
-								--a[nP];
-								k -= I[nPP][idx(a[0], a[1], a[2])];
-							}
-							if (q[nPP]>0)
-							{
-								unsigned int a[3] = {q[0], q[1], q[2]};
-								--a[nPP];
-								k += I[nP][idx(a[0], a[1], a[2])];
-							}
-							W[n][i] = k/C[n][i];
-							part[2*t+1] += C[n][i]*V[n][i]*V[n][i];
-						}
-					}
+		op->ParallelFor(na, [&](unsigned int t, size_t b, size_t e) {
+			double mx = 0;
+			for (size_t j=b; j<e; ++j)
+				for (int n=0; n<3; ++n)
+				{
+					const float c = C[3*j+n];
+					if (c==0)
+						continue;
+					const int nP = (n+1)%3, nPP = (n+2)%3;
+					const double k = I[3*j+nPP] - val(I, nb[6*j+3+nP], nPP) - I[3*j+nP] + val(I, nb[6*j+3+nPP], nP);
+					W[3*j+n] = k/c;
+					part[3*t+1] += c*V[3*j+n]*V[3*j+n];
+					mx = std::max(mx, std::fabs(W[3*j+n]));
+				}
+			part[3*t+2] = std::max(part[3*t+2], mx);
 		});
-		double nu = 0, de = 0;
-		for (size_t t=0; t<part.size()/2; ++t)
+		double nu = 0, de = 0, norm = 0;
+		for (unsigned int t=0; t<T; ++t)
 		{
-			nu += part[2*t];
-			de += part[2*t+1];
+			nu += part[3*t];
+			de += part[3*t+1];
+			norm = std::max(norm, part[3*t+2]);
 		}
 		lambda = (de>0) ? nu/de : 0;
-		// V = W, normalized
-		double norm = 0;
-		for (int n=0; n<3; ++n)
-			for (size_t i=0; i<num; ++i)
-				norm = std::max(norm, std::fabs(W[n][i]));
 		if (norm==0)
 			break;
-		for (int n=0; n<3; ++n)
-			for (size_t i=0; i<num; ++i)
-				V[n][i] = W[n][i]/norm;
+		op->ParallelFor(na, [&](unsigned int, size_t b, size_t e) {
+			for (size_t j=3*b; j<3*e; ++j)
+				V[j] = W[j]/norm;
+		});
+		// converged: no change over 20 iterations
+		if (it%20==19)
+		{
+			if ((it>=99) && (std::fabs(lambda-last)<=1e-5*lambda))
+				break;
+			last = lambda;
+		}
 	}
 	if (g_settings.GetVerboseLevel()>0)
-		std::cout << "Operator_Ext_Conformal: highest frequency of the cut cells " << sqrt(lambda)/(2*M_PI) << " Hz (" << iterations << " power iterations on "
-				  << N[0] << "x" << N[1] << "x" << N[2] << " nodes)" << std::endl;
+		std::cout << "Operator_Ext_Conformal: highest frequency of the cut cells " << sqrt(lambda)/(2*M_PI) << " Hz (" << it << " power iterations on "
+				  << na << " nodes)" << std::endl;
 	return lambda;
 }
 

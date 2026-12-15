@@ -19,7 +19,7 @@ import numpy as np
 SRC = os.path.expanduser('~/opt/loretta-sim5/hardware/sim/rf-helix')
 sys.path.insert(0, SRC)
 import helix_antenna as ha  # noqa: E402
-from common import run_logged  # noqa: E402
+from common import run_logged, energy_check  # noqa: E402
 
 
 def finish_fine(self, lo, hi, margin=None, far=None):
@@ -64,6 +64,7 @@ def main():
     ap.add_argument('--conformal', action='store_true')
     ap.add_argument('--engine', default='gpu')
     ap.add_argument('--endcrit', type=float, default=1e-4)
+    ap.add_argument('--long', type=int, default=0, help='run this many timesteps, no end criterion: a late instability shows as growth')
     ap.add_argument('--out')
     a = ap.parse_args()
     if a.out:
@@ -71,6 +72,9 @@ def main():
 
     s = build(a.h, a.turns, a.conformal)
     s.fdtd.SetEndCriteria(a.endcrit)
+    if a.long:
+        s.fdtd.SetEndCriteria(0)
+        s.fdtd.SetNumberOfTimeSteps(a.long)
     sim = tempfile.mkdtemp(prefix=f'helix_{a.h}_{"conf" if a.conformal else "stair"}_')
     t0 = time.time()
     log, dt = run_logged(s.fdtd, sim, cleanup=True, engine=a.engine, verbose=1)
@@ -78,6 +82,7 @@ def main():
     import re
     cells = int(float(re.search(r'--> ([0-9.e+]+) FDTD cells', log).group(1)))
     steps = int(re.findall(r'Time for (\d+) iterations', log)[-1])
+    stab = energy_check(log)
 
     f = np.linspace(s.f0 - s.fc, s.f0 + s.fc, 2001)
     s.port.CalcPort(sim, f)
@@ -89,11 +94,11 @@ def main():
     if cross:
         i = min(cross, key=lambda i: abs(f[i] - 0.915e9))
         f_res = float(f[i] - x[i] * (f[i + 1] - f[i]) / (x[i + 1] - x[i]))
-    res = dict(test='loretta_helix', h=a.h, turns=a.turns, conformal=a.conformal, engine=a.engine, dt=dt,
+    res = dict(stability=stab, test='loretta_helix', h=a.h, turns=a.turns, conformal=a.conformal, engine=a.engine, dt=dt,
                steps=steps, cells=cells, wall_s=wall, f_res=f_res, z915=[float(z[k915].real), float(z[k915].imag)],
                f=f[::10].tolist(), z_re=np.real(z[::10]).tolist(), z_im=np.imag(z[::10]).tolist())
     print(f"helix h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f_res/1e6 if f_res else float('nan'):.2f} MHz, "
-          f"Z915 {z[k915].real:.2f}{z[k915].imag:+.2f}j, {cells/1e6:.2f} Mcells, {steps} steps, dt {dt:.3e}, {wall:.0f} s")
+          f"Z915 {z[k915].real:.2f}{z[k915].imag:+.2f}j, energy -{stab['decay_db']:.1f} dB{' UNSTABLE' if stab['unstable'] else ''}, {cells/1e6:.2f} Mcells, {steps} steps, dt {dt:.3e}, {wall:.0f} s")
     if a.out:
         with open(a.out, 'w') as fh:
             json.dump(res, fh, indent=1)

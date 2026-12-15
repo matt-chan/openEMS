@@ -26,3 +26,20 @@ def run_logged(FDTD, path, **kw):
     if 'Create FDTD engine' not in text:
         raise RuntimeError('openEMS did not run:\n' + text[-2000:])
     return text, float(m.group(1))
+
+
+def energy_check(log):
+    """ the field energy of an openEMS run from its progress lines: (peak, last, min after the peak, in dB below
+    the peak), whether the end criterion stopped it, and growth: dB the energy rose from its minimum after the
+    peak to the end (a stable lossy run decays; a late instability shows as growth) """
+    e = [float(v) for v in re.findall(r'Energy: ~([0-9.eE+-]+)', log)]
+    ended = 'end-criteria' in log and 'reached after' in log
+    if not e:
+        return dict(ended=ended, decay_db=None, growth_db=None, unstable=None)
+    import math
+    k = max(range(len(e)), key=lambda i: e[i])
+    tail = e[k:]
+    lo = min(tail)
+    db = lambda a, b: 10 * math.log10(a / b) if a > 0 and b > 0 else float('inf')
+    growth = db(tail[-1], lo) if lo > 0 else 0.0
+    return dict(ended=ended, decay_db=db(e[k], tail[-1]), growth_db=growth, unstable=bool(growth > 3.0))

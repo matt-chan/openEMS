@@ -40,7 +40,7 @@ class ContinuousStructure;
   runs it as is. An edge with less than OPENEMS_CONFORMAL_EMIN (0.02) free is PEC; a face with
   less than OPENEMS_CONFORMAL_AMIN (0.2) free keeps that fraction, which bounds the timestep.
   The timestep is the one of the mesh or, if shorter, 0.85 (OPENEMS_CONFORMAL_DTSAFETY) of the
-  stability limit of the cut cells, found by power iteration over them (OPENEMS_CONFORMAL_DT=rennings:
+  stability limit of the cut cells, found by power iteration over them (within 2 lines) (OPENEMS_CONFORMAL_DT=rennings:
   the Rennings estimate of the changed circuit values instead, shorter).
   Cartesian meshes only.
   */
@@ -63,6 +63,8 @@ public:
 protected:
 	struct Edge {unsigned int pos[3]; float frac; uint8_t n;};
 	std::vector<Edge> m_PEC;           //!< edges to set PEC once the coefficients exist
+	struct Pos {unsigned int p[3];};
+	std::vector<Pos> m_Cut;            //!< the nodes of the changed edges and faces
 	size_t m_numEdges[2] = {0, 0};     //!< partial edges, partial faces
 	size_t m_numClamped = 0;           //!< faces with the minimum fraction
 	double m_EMin = 0.02, m_AMin = 0.2;

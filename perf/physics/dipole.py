@@ -95,7 +95,7 @@ def resonance(f, z):
 def run_fdtd(h, conformal, engine, endcrit):
     from CSXCAD import ContinuousStructure
     from openEMS import openEMS
-    from common import run_logged
+    from common import run_logged, energy_check
     FDTD = openEMS(NrTS=1000000, EndCriteria=endcrit)
     FDTD.SetGaussExcite(1.0e9, 0.6e9)
     FDTD.SetBoundaryCond(['PML_8'] * 6)
@@ -125,7 +125,7 @@ def run_fdtd(h, conformal, engine, endcrit):
     cells = int(float(re.search(r'--> ([0-9.e+]+) FDTD cells', log).group(1)))
     steps = int(re.findall(r'Time for (\d+) iterations', log)[-1])
     port.CalcPort(sim, F)
-    return port.uf_tot / port.if_tot, dict(dt=dt, cells=cells, steps=steps, wall_s=wall)
+    return port.uf_tot / port.if_tot, dict(dt=dt, cells=cells, steps=steps, wall_s=wall, stability=energy_check(log))
 
 
 def main():
@@ -163,7 +163,7 @@ def main():
                f=F.tolist(), z_re=np.real(z).tolist(), z_im=np.imag(z).tolist())
     print(f"dipole h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
           f"(MoM {fr/1e6:.2f}, err {res['err_f_res'] if f1 else float('nan'):+.2e}), R {r1 if r1 else float('nan'):.2f} (MoM {rr:.2f}), "
-          f"max |dZ|/|Z| {err:.2e}; {info['cells']/1e6:.2f} Mcells, {info['steps']} steps, dt {info['dt']:.3e}, {info['wall_s']:.0f} s")
+          f"max |dZ|/|Z| {err:.2e}; energy -{info['stability']['decay_db']:.1f} dB{' UNSTABLE' if info['stability']['unstable'] else ''}; {info['cells']/1e6:.2f} Mcells, {info['steps']} steps, dt {info['dt']:.3e}, {info['wall_s']:.0f} s")
     if a.out:
         with open(a.out, 'w') as fh:
             json.dump(res, fh, indent=1)
