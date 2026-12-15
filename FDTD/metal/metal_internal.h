@@ -46,6 +46,7 @@ struct Metal_Context
 	id<MTLComputeCommandEncoder> enc;
 
 	std::map<std::string, id<MTLComputePipelineState>> pipelines;
+	unsigned int tg[3] = {0, 0, 0};   //!< the threadgroup of the 3-D dispatches from OPENEMS_METAL_TG, 0: the default
 	id<MTLLibrary> library;   //!< all kernels, see Pipeline()
 
 	//! the buffers the kernels reach through pointers in their arguments (the cell model, the device extensions):
@@ -83,6 +84,14 @@ struct GPU_Backend_Metal::Impl
 	id<MTLBuffer> volt, curr;
 	//! The main updates on the cell model (see Init()): per field the node index (16 or 32 bit) and the kernel arguments
 	bool cm_index16 = true;
+	bool cm_a32 = false;   //!< the index arithmetic of the main updates in 32 bit
+	//! The kernel of the main voltage or current update
+	const char* UpdateKernel(bool voltages) const
+	{
+		static const char* names[2][2][2] = {{{"cm_currents32", "cm_currents32_a32"}, {"cm_currents16", "cm_currents16_a32"}},
+		                                     {{"cm_voltages32", "cm_voltages32_a32"}, {"cm_voltages16", "cm_voltages16_a32"}}};
+		return names[voltages][cm_index16][cm_a32];
+	}
 	id<MTLBuffer> cm_index[2];
 	CM_Field cm_field[2];
 

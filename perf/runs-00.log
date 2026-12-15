@@ -1,0 +1,115 @@
+A: /Users/mattchan/opt/oems-base/bin/openEMS (openEMS v0.37.0-100-g6890c3a, CSXCAD v0.8.0-alpha1-12-g8fb6dd4), GPU: 0: Apple M4 Max (metal, 28.1 GiB, integrated)
+machine: Apple M4 Max, 10 physical cores / 14 logical CPUs, 36.0 GiB RAM, macOS-27.2.1-arm64-arm-64bit
+[  1/54] ideal          S  gpu            t10  A    5756.8 MC/s  setup   0.77 s  total   4.43 s
+[  2/54] ideal          S  cpu            t10  A    4522.5 MC/s  setup   0.09 s  total   3.14 s
+[  3/54] ideal          S  multithreaded  t10  A    2424.0 MC/s  setup   0.07 s  total   3.12 s
+[  4/54] ideal          M  gpu            t10  A    6276.1 MC/s  setup   0.57 s  total   5.20 s
+[  5/54] ideal          M  cpu            t10  A    4378.0 MC/s  setup   0.56 s  total   6.12 s
+[  6/54] ideal          M  multithreaded  t10  A    3387.7 MC/s  setup   0.48 s  total   3.52 s
+[  7/54] ideal          L  gpu            t10  A    5201.6 MC/s  setup   1.96 s  total   7.11 s
+[  8/54] ideal          L  cpu            t10  A    4532.2 MC/s  setup   1.93 s  total   7.61 s
+[  9/54] ideal          L  multithreaded  t10  A    2848.8 MC/s  setup   1.69 s  total   4.84 s
+[ 10/54] pml            S  gpu            t10  A    4085.0 MC/s  setup   0.17 s  total   4.11 s
+[ 11/54] pml            S  cpu            t10  A    1696.7 MC/s  setup   0.13 s  total   5.72 s
+[ 12/54] pml            S  multithreaded  t10  A     513.2 MC/s  setup   0.10 s  total   3.14 s
+[ 13/54] pml            M  gpu            t10  A    5309.1 MC/s  setup   0.74 s  total   5.67 s
+[ 14/54] pml            M  cpu            t10  A    2491.6 MC/s  setup   0.70 s  total   6.29 s
+[ 15/54] pml            M  multithreaded  t10  A     648.1 MC/s  setup   0.59 s  total   3.63 s
+[ 16/54] pml            L  gpu            t10  A    4702.5 MC/s  setup   2.40 s  total   7.24 s
+[ 17/54] pml            L  cpu            t10  A    1511.0 MC/s  setup   2.39 s  total   8.34 s
+[ 18/54] pml            L  multithreaded  t10  A     460.0 MC/s  setup   2.93 s  total   6.33 s
+[ 19/54] inhomogeneous  S  gpu            t10  A    4615.3 MC/s  setup   0.18 s  total   4.14 s
+[ 20/54] inhomogeneous  S  cpu            t10  A    1491.2 MC/s  setup   0.16 s  total   5.81 s
+[ 21/54] inhomogeneous  S  multithreaded  t10  A     508.1 MC/s  setup   0.13 s  total   3.21 s
+[ 22/54] inhomogeneous  M  gpu            t10  A    4631.8 MC/s  setup   0.87 s  total   5.88 s
+[ 23/54] inhomogeneous  M  cpu            t10  A    2263.8 MC/s  setup   0.86 s  total   6.65 s
+[ 24/54] inhomogeneous  M  multithreaded  t10  A     710.7 MC/s  setup   0.74 s  total   4.20 s
+[ 25/54] inhomogeneous  L  gpu            t10  A    4633.7 MC/s  setup   2.83 s  total   7.88 s
+[ 26/54] inhomogeneous  L  cpu            t10  A    3055.6 MC/s  setup   2.94 s  total   9.05 s
+[ 27/54] inhomogeneous  L  multithreaded  t10  A     891.5 MC/s  setup   2.56 s  total   6.07 s
+[ 28/54] dispersive     S  gpu            t10  A    4368.1 MC/s  setup   0.19 s  total   4.15 s
+[ 29/54] dispersive     S  cpu            t10  A    2390.4 MC/s  setup   0.16 s  total   3.18 s
+[ 30/54] dispersive     S  multithreaded  t10  A      54.6 MC/s  setup   0.12 s  total   3.22 s
+[ 31/54] dispersive     M  gpu            t10  A    4539.0 MC/s  setup   1.01 s  total   5.66 s
+[ 32/54] dispersive     M  cpu            t10  A    2664.5 MC/s  setup   1.00 s  total   6.62 s
+[ 33/54] dispersive     M  multithreaded  t10  A      61.7 MC/s  setup   0.83 s  total   4.21 s
+[ 34/54] dispersive     L  gpu            t10  A    4080.1 MC/s  setup   3.65 s  total   8.45 s
+[ 35/54] dispersive     L  cpu            t10  A    3123.1 MC/s  setup   3.69 s  total   9.45 s
+[ 36/54] dispersive     L  multithreaded  t10  A      59.4 MC/s  setup   3.25 s  total   9.83 s
+[ 37/54] antenna        S  gpu            t10  A    4106.2 MC/s  setup   0.22 s  total   4.19 s
+[ 38/54] antenna        S  cpu            t10  A    1547.4 MC/s  setup   0.20 s  total   5.79 s
+[ 39/54] antenna        S  multithreaded  t10  A     353.8 MC/s  setup   0.18 s  total   3.17 s
+[ 40/54] antenna        M  gpu            t10  A    4638.4 MC/s  setup   0.94 s  total   5.95 s
+[ 41/54] antenna        M  cpu            t10  A    2590.0 MC/s  setup   0.97 s  total   7.13 s
+[ 42/54] antenna        M  multithreaded  t10  A     444.5 MC/s  setup   0.78 s  total   4.47 s
+[ 43/54] antenna        L  gpu            t10  A    4770.7 MC/s  setup   3.01 s  total   8.03 s
+[ 44/54] antenna        L  cpu            t10  A    2972.9 MC/s  setup   3.15 s  total   9.42 s
+[ 45/54] antenna        L  multithreaded  t10  A     316.0 MC/s  setup   2.55 s  total   7.50 s
+[ 46/54] cylindrical    S  gpu            t10  A    4071.0 MC/s  setup   0.15 s  total   3.86 s
+[ 47/54] cylindrical    S  cpu            t10  A    2200.7 MC/s  setup   0.11 s  total   3.14 s
+[ 48/54] cylindrical    S  multithreaded  t10  A    2471.8 MC/s  setup   0.09 s  total   3.16 s
+[ 49/54] cylindrical    M  gpu            t10  A    5354.6 MC/s  setup   0.72 s  total   5.61 s
+[ 50/54] cylindrical    M  cpu            t10  A    4235.2 MC/s  setup   0.66 s  total   6.68 s
+[ 51/54] cylindrical    M  multithreaded  t10  A    3017.2 MC/s  setup   0.58 s  total   4.06 s
+[ 52/54] cylindrical    L  gpu            t10  A    5647.4 MC/s  setup   2.30 s  total   9.62 s
+[ 53/54] cylindrical    L  cpu            t10  A    4380.0 MC/s  setup   2.36 s  total  11.51 s
+[ 54/54] cylindrical    L  multithreaded  t10  A    2592.4 MC/s  setup   2.11 s  total   9.47 s
+
+A: openEMS v0.37.0-100-g6890c3a (/Users/mattchan/opt/oems-base/bin/openEMS)
+case           size engine          thr  MCells timesteps      MC/s spread  setup s  total s  RSS MiB
+ideal          S    gpu              10    1.00     20293    5756.8      -     0.77     4.43       88  trials kept tile 1
+ideal          S    cpu              10    1.00     13754    4522.5      -     0.09     3.14       48  generic, fast z, flat (the model fits the cache), cache 32 MiB
+ideal          S    multithreaded    10    1.00      7397    2424.0      -     0.07     3.12       62
+ideal          M    gpu              10    8.00      3393    6276.1      -     0.57     5.20      525  trials kept tile 2
+ideal          M    cpu              10    8.00      2912    4378.0      -     0.56     6.12      279  generic, fast z, k8 W17, trials kept tile 5, cache 32 MiB
+ideal          M    multithreaded    10    8.00      1287    3387.7      -     0.48     3.52      416
+ideal          L    gpu              10   30.08       845    5201.6      -     1.96     7.11     1890  trials kept tile 1
+ideal          L    cpu              10   30.08       845    4532.2      -     1.93     7.61      976  generic, fast z, k8 W17, trials kept tile 3, cache 32 MiB
+ideal          L    multithreaded    10   30.08       299    2848.8      -     1.69     4.84     2223
+pml            S    gpu              10    1.00     15262    4085.0      -     0.17     4.11      187  trials kept tile 2
+pml            S    cpu              10    1.00      9321    1696.7      -     0.13     5.72      128  generic, fast z, k8 W17, trials kept flat, cache 32 MiB
+pml            S    multithreaded    10    1.00      1560     513.2      -     0.10     3.14      108
+pml            M    gpu              10    8.00      2977    5309.1      -     0.74     5.67     1002  trials kept tile 3
+pml            M    cpu              10    8.00      1716    2491.6      -     0.70     6.29      611  generic, fast z, k8 W17, trials kept tile 4, cache 32 MiB
+pml            M    multithreaded    10    8.00       247     648.1      -     0.59     3.63      601
+pml            L    gpu              10   30.08       702    4702.5      -     2.40     7.24     3185  trials kept tile 1
+pml            L    cpu              10   30.08       403    1511.0      -     2.39     8.34     1749  generic, fast z, k8 W17, trials kept tile 5, cache 32 MiB
+pml            L    multithreaded    10   30.08        52     460.0      -     2.93     6.33     2678
+inhomogeneous  S    gpu              10    0.97     17680    4615.3      -     0.18     4.14      182  trials kept tile 2
+inhomogeneous  S    cpu              10    0.97      7072    1491.2      -     0.16     5.81      131  generic, fast x, k8 W17, trials kept flat, cache 32 MiB
+inhomogeneous  S    multithreaded    10    0.97      1612     508.1      -     0.13     3.21      138
+inhomogeneous  M    gpu              10    7.88      2756    4631.8      -     0.87     5.88     1011  trials kept tile 2
+inhomogeneous  M    cpu              10    7.88      1716    2263.8      -     0.86     6.65      605  generic, fast x, k8 W17, trials kept flat, cache 32 MiB
+inhomogeneous  M    multithreaded    10    7.88       312     710.7      -     0.74     4.20      787
+inhomogeneous  L    gpu              10   30.08       728    4633.7      -     2.83     7.88     3238  trials kept tile 1
+inhomogeneous  L    cpu              10   30.08       624    3055.6      -     2.94     9.05     1758  generic, fast y, k8 W17, trials kept tile 3, cache 32 MiB
+inhomogeneous  L    multithreaded    10   30.08       104     891.5      -     2.56     6.07     2690
+dispersive     S    gpu              10    1.00     16432    4368.1      -     0.19     4.15      157  trials kept tile 2
+dispersive     S    cpu              10    1.00      7215    2390.4      -     0.16     3.18      108  generic, fast z, flat (the model fits the cache), cache 32 MiB
+dispersive     S    multithreaded    10    1.00       169      54.6      -     0.12     3.22      126
+dispersive     M    gpu              10    8.00      2457    4539.0      -     1.01     5.66     1186  trials kept tile 2
+dispersive     M    cpu              10    8.00      1846    2664.5      -     1.00     6.62      810  generic, fast z, k8 W17, trials kept tile 4, cache 32 MiB
+dispersive     M    multithreaded    10    8.00        26      61.7      -     0.83     4.21      918
+dispersive     L    gpu              10   30.08       611    4080.1      -     3.65     8.45     4140  trials kept tile 1
+dispersive     L    cpu              10   30.08       585    3123.1      -     3.69     9.45     2632  generic, fast z, k8 W17, trials kept tile 4, cache 32 MiB
+dispersive     L    multithreaded    10   30.08        13      59.4      -     3.25     9.83     4046
+antenna        S    gpu              10    0.97     15652    4106.2      -     0.22     4.19      211  trials kept tile 2
+antenna        S    cpu              10    0.97      8632    1547.4      -     0.20     5.79      134  generic, fast x, k8 W17, trials kept tile 4, cache 32 MiB
+antenna        S    multithreaded    10    0.97      1092     353.8      -     0.18     3.17      146
+antenna        M    gpu              10    7.88      2756    4638.4      -     0.94     5.95     1136  trials kept tile 2
+antenna        M    cpu              10    7.88      1976    2590.0      -     0.97     7.13      643  generic, fast x, k8 W17, trials kept tile 2, cache 32 MiB
+antenna        M    multithreaded    10    7.88       208     444.5      -     0.78     4.47      816
+antenna        L    gpu              10   30.08       728    4770.7      -     3.01     8.03     3309  trials kept tile 1
+antenna        L    cpu              10   30.08       624    2972.9      -     3.15     9.42     1746  generic, fast y, k8 W17, trials kept tile 4, cache 32 MiB
+antenna        L    multithreaded    10   30.08        52     316.0      -     2.55     7.50     2773
+cylindrical    S    gpu              10    1.03     14040    4071.0      -     0.15     3.86      139  trials kept tile 1
+cylindrical    S    cpu              10    1.03      6480    2200.7      -     0.11     3.14       54  generic, fast y, flat (the model fits the cache), cache 32 MiB
+cylindrical    S    multithreaded    10    1.03      7344    2471.8      -     0.09     3.16       90
+cylindrical    M    gpu              10    8.12      3017    5354.6      -     0.72     5.61      721  trials kept tile 3
+cylindrical    M    cpu              10    8.12      3017    4235.2      -     0.66     6.68      300  generic, fast y, k8 W17, trials kept tile 3, cache 32 MiB
+cylindrical    M    multithreaded    10    8.12      1293    3017.2      -     0.58     4.06      613
+cylindrical    L    gpu              10   29.51      1294    5647.4      -     2.30     9.62     2940  trials kept tile 2
+cylindrical    L    cpu              10   29.51      1294    4380.0      -     2.36    11.51      999  generic, fast y, k8 W17, trials kept tile 4, cache 32 MiB
+cylindrical    L    multithreaded    10   29.51       647    2592.4      -     2.11     9.47     2187
+
+results: /Users/mattchan/opt/src/openEMS-fast/perf/runs/00-baseline-engines/result.json

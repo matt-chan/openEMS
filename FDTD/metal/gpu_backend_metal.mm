@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <iostream>
@@ -163,7 +164,16 @@ void GPU_Backend_Metal::Impl::Dispatch(id<MTLComputePipelineState> pso, size_t n
 	// wide in the first dimension: the callers pass z first, which is contiguous in ArrayNIJK
 	NSUInteger w = pso.threadExecutionWidth;
 	NSUInteger h = std::max<NSUInteger>(1, std::min<NSUInteger>(4, pso.maxTotalThreadsPerThreadgroup / w));
-	MTLSize size = (nj>1) ? MTLSizeMake(w, h, 1) : MTLSizeMake(std::min<NSUInteger>(pso.maxTotalThreadsPerThreadgroup, 256), 1, 1);
+	NSUInteger dk = 1;
+	if (ctx->tg[0])   // OPENEMS_METAL_TG, for measurements
+	{
+		w = ctx->tg[0];
+		h = ctx->tg[1];
+		dk = ctx->tg[2];
+		while (w*h*dk > pso.maxTotalThreadsPerThreadgroup)
+			(dk>1) ? dk/=2 : ((h>1) ? h/=2 : w/=2);
+	}
+	MTLSize size = (nj>1) ? MTLSizeMake(w, h, dk) : MTLSizeMake(std::min<NSUInteger>(pso.maxTotalThreadsPerThreadgroup, 256), 1, 1);
 	[enc dispatchThreads:MTLSizeMake(ni, nj, nk) threadsPerThreadgroup:size];
 }
 
@@ -215,6 +225,14 @@ GPU_Backend_Metal* GPU_Backend_Metal::New()
 	impl->ctx = std::make_shared<Metal_Context>();
 	impl->ctx->device = device;
 	impl->ctx->queue = [device newCommandQueue];
+	if (const char* env = getenv("OPENEMS_METAL_TG"))   // W:H:D, the threadgroup of the 3-D dispatches (z, y, x)
+	{
+		unsigned int v[3] = {0, 0, 1};
+		if ((sscanf(env, "%u:%u:%u", &v[0], &v[1], &v[2])<2) || !v[0] || !v[1] || !v[2])
+			throw std::invalid_argument("GPU_Backend_Metal: OPENEMS_METAL_TG must be W:H[:D]");
+		for (int n=0; n<3; ++n)
+			impl->ctx->tg[n] = v[n];
+	}
 	impl->device = device;
 	impl->numCells = 0;
 	return new GPU_Backend_Metal(impl);
@@ -321,9 +339,11 @@ bool GPU_Backend_Metal::Init(const Operator* op, const GPU_CellModel& m)
 		std::cout << "GPU_Backend_Metal: cell model on the device, " << (total + 2*d->numCells*(d->cm_index16 ? 2 : 4))/1048576
 		          << " MiB, " << (d->cm_index16 ? 16 : 32) << " bit node index" << std::endl;
 
+	// the index arithmetic in 32 bit where all values of a field have such an index (fewer instructions)
+	d->cm_a32 = 3*d->numCells <= std::numeric_limits<uint32_t>::max();
 	// compile the kernels now, not in the first timestep
-	d->Pipeline(d->cm_index16 ? "cm_voltages16" : "cm_voltages32");
-	d->Pipeline(d->cm_index16 ? "cm_currents16" : "cm_currents32");
+	d->Pipeline(d->UpdateKernel(true));
+	d->Pipeline(d->UpdateKernel(false));
 	return true;
 }
 
@@ -332,8 +352,7 @@ void GPU_Backend_Metal::Update(bool voltages, const Engine_Box& box)
 	CM_Box b;
 	if (!GPU_UpdateBox(box, d->dim.nx, d->dim.ny, d->dim.nz, b))
 		return;
-	const char* name = voltages ? (d->cm_index16 ? "cm_voltages16" : "cm_voltages32") : (d->cm_index16 ? "cm_currents16" : "cm_currents32");
-	id<MTLComputePipelineState> pso = d->Pipeline(name);
+	id<MTLComputePipelineState> pso = d->Pipeline(d->UpdateKernel(voltages));
 	id<MTLComputeCommandEncoder> enc = d->Encoder();
 	[enc setComputePipelineState:pso];
 	[enc setBuffer:(voltages ? d->volt : d->curr) offset:0 atIndex:0];

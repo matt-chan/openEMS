@@ -285,28 +285,28 @@ CM_FN void cm_voltage_values(CM_GLOBAL const float* CM_RESTRICT V, CM_GLOBAL con
 	v2 = cm_component_value(cb, F, 2, line, z, V[2*sN+i], c2, slot, store, sout);
 }
 
-//! The voltages of node (x, y, z), in place
-template <typename Index>
+//! The voltages of node (x, y, z), in place; the index arithmetic in \a A (see cm_voltage_values())
+template <typename Index, typename A = uint64_t>
 CM_FN void cm_update_voltages(CM_GLOBAL float* CM_RESTRICT V, CM_GLOBAL const float* CM_RESTRICT I, CM_GLOBAL const Index* index, CM_PRIVATE const CM_Field& F,
                               unsigned int nx, unsigned int ny, unsigned int nz, unsigned int x, unsigned int y, unsigned int z)
 {
 	float v0, v1, v2;
-	cm_voltage_values<Index>(V, I, index, F, nx, ny, nz, x, y, z, v0, v1, v2, true, F.state);
-	const uint64_t sN = (uint64_t)nx*ny*nz, i = ((uint64_t)x*ny + y)*nz + z;
+	cm_voltage_values<Index, A>(V, I, index, F, nx, ny, nz, x, y, z, v0, v1, v2, true, F.state);
+	const A sN = (A)nx*ny*nz, i = ((A)x*ny + y)*nz + z;
 	V[i] = v0;
 	V[sN+i] = v1;
 	V[2*sN+i] = v2;
 }
 
-//! The currents of node (x, y, z): the voltages at it and above (the last lines are CM_SKIP)
-template <typename Index>
+//! The currents of node (x, y, z): the voltages at it and above (the last lines are CM_SKIP); the index arithmetic in \a A
+template <typename Index, typename A = uint64_t>
 CM_FN void cm_update_currents(CM_GLOBAL float* CM_RESTRICT I, CM_GLOBAL const float* CM_RESTRICT V, CM_GLOBAL const Index* index, CM_PRIVATE const CM_Field& F,
                               unsigned int nx, unsigned int ny, unsigned int nz, unsigned int x, unsigned int y, unsigned int z)
 {
-	const uint64_t sz = 1, sy = nz, sx = (uint64_t)ny*nz, sN = (uint64_t)nx*sx;
-	const uint64_t i = x*sx + y*sy + z;
+	const A sz = 1, sy = nz, sx = (A)ny*nz, sN = (A)nx*sx;
+	const A i = x*sx + y*sy + z;
 	CM_GLOBAL const CM_Combo& cb = F.combos[index[i]];
-	const uint64_t line = (uint64_t)x*ny + y;
+	const A line = (A)x*ny + y;
 	if (cb.state & CM_LOSSLESS3)
 	{
 		// the common node, all loads first (never on the last lines: those are CM_SKIP)
@@ -323,7 +323,7 @@ CM_FN void cm_update_currents(CM_GLOBAL float* CM_RESTRICT I, CM_GLOBAL const fl
 		return;
 	}
 	const uint32_t slot = (cb.state & CM_STATE) ? F.slot[i] : 0;
-	const uint64_t s[3] = {sx, sy, sz};
+	const uint64_t s[3] = {(uint64_t)sx, (uint64_t)sy, (uint64_t)sz};
 	for (int n=0; n<3; ++n)
 	{
 		const int nP = (n+1)%3, nPP = (n+2)%3;

@@ -1,0 +1,36 @@
+# Benchmark log
+
+Metal engine, `benchmark/bench.py` cases, MC/s after the engine's tile trials, median of 3
+interleaved runs. "kept" = passed the gate and faster; "dropped" otherwise.
+
+## 0. Baseline engines (master 6890c3a, one run each, machine not yet gated)
+
+| case | size | gpu (Metal) | cpu | multithreaded (default) |
+|---|---|---:|---:|---:|
+| ideal | S/M/L | 5757 / 6276 / 5202 | 4523 / 4378 / 4532 | 2424 / 3388 / 2849 |
+| pml | S/M/L | 4085 / 5309 / 4703 | 1697 / 2492 / 1511 | 513 / 648 / 460 |
+| inhomogeneous | S/M/L | 4615 / 4632 / 4634 | 1491 / 2264 / 3056 | 508 / 711 / 892 |
+| dispersive | S/M/L | 4368 / 4539 / 4080 | 2390 / 2665 / 3123 | 55 / 62 / 59 |
+| antenna | S/M/L | 4106 / 4638 / 4771 | 1547 / 2590 / 2973 | 354 / 445 / 316 |
+| cylindrical | S/M/L | 4071 / 5355 / 5647 | 2201 / 4235 / 4380 | 2472 / 3017 / 2592 |
+
+The default engine (`multithreaded`) is 2-70x slower than Metal on this machine: the biggest
+win for existing scripts is `engine='gpu'`.
+
+## 1. 32-bit index arithmetic in the Metal kernels — kept
+
+The main update kernels computed node offsets in 64 bit; Apple GPUs have no 64-bit integer
+unit. Kernels `cm_*_a32` with 32-bit offsets when 3*nx*ny*nz fits (as HIP's fused kernel does).
+Gate: PASS, Metal results identical to baseline in all 26 models, probes identical.
+Background load during the run: mean 56 %, max 309 % of a core.
+
+| case | S | M | L |
+|---|---|---|---|
+| ideal | +12 % | noise (+1 %) | noise (+2 %) |
+| pml | +9 % | +4 % | noise |
+| inhomogeneous | +14 % | +3 % | noise |
+| dispersive | +11 % | +7 % | noise (+3 %) |
+| antenna | +13 % | +4 % | noise (+1 %) |
+| cylindrical | +4 % | noise (+2 %) | noise |
+
+No case slower. Run: `runs/1215-0029-base-vs-a32.log`.

@@ -27,7 +27,7 @@ struct CM_Grid
 	uint nx, ny, nz;
 };
 
-#define CM_UPDATE_KERNEL(name, update, Index) \
+#define CM_UPDATE_KERNEL(name, update, Index, A) \
 kernel void name(device float* X [[buffer(0)]], device const float* Y [[buffer(1)]], device const Index* index [[buffer(2)]], \
                  constant CM_Field& field [[buffer(3)]], constant CM_Grid& G [[buffer(4)]], constant CM_Box& B [[buffer(5)]], \
                  uint3 gid [[thread_position_in_grid]]) \
@@ -36,13 +36,19 @@ kernel void name(device float* X [[buffer(0)]], device const float* Y [[buffer(1
 	if ((z>=B.z1) || (y>=B.y1)) \
 		return; \
 	const CM_Field F = field; \
-	update<Index>(X, Y, index, F, G.nx, G.ny, G.nz, B.x0 + gid.z, y, z); \
+	update<Index, A>(X, Y, index, F, G.nx, G.ny, G.nz, B.x0 + gid.z, y, z); \
 }
 
-CM_UPDATE_KERNEL(cm_voltages16, cm_update_voltages, ushort)
-CM_UPDATE_KERNEL(cm_voltages32, cm_update_voltages, uint)
-CM_UPDATE_KERNEL(cm_currents16, cm_update_currents, ushort)
-CM_UPDATE_KERNEL(cm_currents32, cm_update_currents, uint)
+// the index arithmetic in 64 bit, and in 32 bit (_a32) where all 3*nx*ny*nz values of a field have such an index:
+// the GPU has no 64 bit integer unit, every 64 bit multiply and add takes several instructions
+CM_UPDATE_KERNEL(cm_voltages16, cm_update_voltages, ushort, ulong)
+CM_UPDATE_KERNEL(cm_voltages32, cm_update_voltages, uint, ulong)
+CM_UPDATE_KERNEL(cm_currents16, cm_update_currents, ushort, ulong)
+CM_UPDATE_KERNEL(cm_currents32, cm_update_currents, uint, ulong)
+CM_UPDATE_KERNEL(cm_voltages16_a32, cm_update_voltages, ushort, uint)
+CM_UPDATE_KERNEL(cm_voltages32_a32, cm_update_voltages, uint, uint)
+CM_UPDATE_KERNEL(cm_currents16_a32, cm_update_currents, ushort, uint)
+CM_UPDATE_KERNEL(cm_currents32_a32, cm_update_currents, uint, uint)
 
 //! The points [r.x, r.y) of a point operation that the filter passes, in parallel; and in order (points sharing a field value)
 #define CM_POINT_KERNELS(name, Op) \

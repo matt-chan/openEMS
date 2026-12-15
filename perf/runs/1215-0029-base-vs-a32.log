@@ -1,0 +1,179 @@
+base: /Users/mattchan/opt/oems-base/bin/openEMS (openEMS v0.37.0-100-g6890c3a, CSXCAD v0.8.0-alpha1-12-g8fb6dd4), GPU: 0: Apple M4 Max (metal, 28.1 GiB, integrated)
+a32: /Users/mattchan/opt/oems-a32/bin/openEMS (openEMS v0.37.0-100-g6890c3a, CSXCAD v0.8.0-alpha1-12-g8fb6dd4), GPU: 0: Apple M4 Max (metal, 28.1 GiB, integrated)
+machine: Apple M4 Max, 10 physical cores / 14 logical CPUs, 36.0 GiB RAM, macOS-27.2.1-arm64-arm-64bit
+[  1/108] ideal          S  gpu            t10  base    6128.2 MC/s  setup   0.12 s  total   3.78 s
+[  2/108] ideal          S  gpu            t10  a32    6800.6 MC/s  setup   0.29 s  total   3.93 s
+[  3/108] ideal          S  gpu            t10  base    6058.3 MC/s  setup   0.14 s  total   3.77 s
+[  4/108] ideal          S  gpu            t10  a32    6889.1 MC/s  setup   0.12 s  total   3.76 s
+[  5/108] ideal          S  gpu            t10  base    6046.5 MC/s  setup   0.13 s  total   3.76 s
+[  6/108] ideal          S  gpu            t10  a32    6669.6 MC/s  setup   0.13 s  total   3.78 s
+[  7/108] ideal          M  gpu            t10  base    6691.9 MC/s  setup   0.56 s  total   5.14 s
+[  8/108] ideal          M  gpu            t10  a32    6881.1 MC/s  setup   0.57 s  total   5.17 s
+[  9/108] ideal          M  gpu            t10  base    6784.5 MC/s  setup   0.55 s  total   5.15 s
+[ 10/108] ideal          M  gpu            t10  a32    6834.8 MC/s  setup   0.57 s  total   5.14 s
+[ 11/108] ideal          M  gpu            t10  base    6741.7 MC/s  setup   0.56 s  total   5.17 s
+[ 12/108] ideal          M  gpu            t10  a32    6814.1 MC/s  setup   0.57 s  total   5.14 s
+[ 13/108] ideal          L  gpu            t10  base    6370.6 MC/s  setup   1.91 s  total   7.07 s
+[ 14/108] ideal          L  gpu            t10  a32    6308.1 MC/s  setup   1.92 s  total   7.05 s
+[ 15/108] ideal          L  gpu            t10  base    6233.3 MC/s  setup   1.92 s  total   7.03 s
+[ 16/108] ideal          L  gpu            t10  a32    6562.4 MC/s  setup   1.92 s  total   7.04 s
+[ 17/108] ideal          L  gpu            t10  base    6436.2 MC/s  setup   1.94 s  total   7.06 s
+[ 18/108] ideal          L  gpu            t10  a32    6472.8 MC/s  setup   1.95 s  total   7.11 s
+[ 19/108] pml            S  gpu            t10  base    4344.0 MC/s  setup   0.16 s  total   4.09 s
+[ 20/108] pml            S  gpu            t10  a32    4747.5 MC/s  setup   0.16 s  total   4.11 s
+[ 21/108] pml            S  gpu            t10  base    4379.8 MC/s  setup   0.16 s  total   4.13 s
+[ 22/108] pml            S  gpu            t10  a32    4772.7 MC/s  setup   0.16 s  total   4.11 s
+[ 23/108] pml            S  gpu            t10  base    4357.6 MC/s  setup   0.16 s  total   4.14 s
+[ 24/108] pml            S  gpu            t10  a32    4742.4 MC/s  setup   0.16 s  total   4.08 s
+[ 25/108] pml            M  gpu            t10  base    5736.1 MC/s  setup   0.70 s  total   5.66 s
+[ 26/108] pml            M  gpu            t10  a32    5920.5 MC/s  setup   0.72 s  total   5.64 s
+[ 27/108] pml            M  gpu            t10  base    5710.9 MC/s  setup   0.74 s  total   5.65 s
+[ 28/108] pml            M  gpu            t10  a32    5957.4 MC/s  setup   0.71 s  total   5.62 s
+[ 29/108] pml            M  gpu            t10  base    5703.0 MC/s  setup   0.72 s  total   5.65 s
+[ 30/108] pml            M  gpu            t10  a32    5918.3 MC/s  setup   0.70 s  total   5.60 s
+[ 31/108] pml            L  gpu            t10  base    5051.6 MC/s  setup   2.35 s  total   7.18 s
+[ 32/108] pml            L  gpu            t10  a32    5069.2 MC/s  setup   2.33 s  total   7.12 s
+[ 33/108] pml            L  gpu            t10  base    5009.0 MC/s  setup   2.32 s  total   7.17 s
+[ 34/108] pml            L  gpu            t10  a32    5058.3 MC/s  setup   2.34 s  total   7.15 s
+[ 35/108] pml            L  gpu            t10  base    5047.7 MC/s  setup   2.31 s  total   7.13 s
+[ 36/108] pml            L  gpu            t10  a32    5149.1 MC/s  setup   2.36 s  total   7.18 s
+[ 37/108] inhomogeneous  S  gpu            t10  base    4426.7 MC/s  setup   0.20 s  total   4.16 s
+[ 38/108] inhomogeneous  S  gpu            t10  a32    5039.8 MC/s  setup   0.19 s  total   4.15 s
+[ 39/108] inhomogeneous  S  gpu            t10  base    4477.1 MC/s  setup   0.19 s  total   4.15 s
+[ 40/108] inhomogeneous  S  gpu            t10  a32    5053.9 MC/s  setup   0.18 s  total   4.10 s
+[ 41/108] inhomogeneous  S  gpu            t10  base    4428.5 MC/s  setup   0.18 s  total   4.13 s
+[ 42/108] inhomogeneous  S  gpu            t10  a32    5006.1 MC/s  setup   0.21 s  total   4.15 s
+[ 43/108] inhomogeneous  M  gpu            t10  base    5282.5 MC/s  setup   0.86 s  total   5.83 s
+[ 44/108] inhomogeneous  M  gpu            t10  a32    5477.8 MC/s  setup   0.87 s  total   5.80 s
+[ 45/108] inhomogeneous  M  gpu            t10  base    5296.9 MC/s  setup   0.88 s  total   5.83 s
+[ 46/108] inhomogeneous  M  gpu            t10  a32    5479.7 MC/s  setup   0.83 s  total   5.78 s
+[ 47/108] inhomogeneous  M  gpu            t10  base    5300.9 MC/s  setup   0.83 s  total   5.77 s
+[ 48/108] inhomogeneous  M  gpu            t10  a32    5465.9 MC/s  setup   0.85 s  total   5.80 s
+[ 49/108] inhomogeneous  L  gpu            t10  base    5212.2 MC/s  setup   2.80 s  total   7.69 s
+[ 50/108] inhomogeneous  L  gpu            t10  a32    5250.5 MC/s  setup   2.76 s  total   7.93 s
+[ 51/108] inhomogeneous  L  gpu            t10  base    5227.3 MC/s  setup   2.77 s  total   7.65 s
+[ 52/108] inhomogeneous  L  gpu            t10  a32    5259.6 MC/s  setup   2.75 s  total   7.88 s
+[ 53/108] inhomogeneous  L  gpu            t10  base    5233.4 MC/s  setup   2.72 s  total   7.90 s
+[ 54/108] inhomogeneous  L  gpu            t10  a32    5271.2 MC/s  setup   2.76 s  total   7.90 s
+[ 55/108] dispersive     S  gpu            t10  base    4715.8 MC/s  setup   0.18 s  total   4.12 s
+[ 56/108] dispersive     S  gpu            t10  a32    5209.4 MC/s  setup   0.19 s  total   4.14 s
+[ 57/108] dispersive     S  gpu            t10  base    4717.5 MC/s  setup   0.17 s  total   4.13 s
+[ 58/108] dispersive     S  gpu            t10  a32    5217.9 MC/s  setup   0.18 s  total   4.15 s
+[ 59/108] dispersive     S  gpu            t10  base    4768.5 MC/s  setup   0.18 s  total   4.14 s
+[ 60/108] dispersive     S  gpu            t10  a32    5231.3 MC/s  setup   0.19 s  total   4.13 s
+[ 61/108] dispersive     M  gpu            t10  base    5222.7 MC/s  setup   1.01 s  total   5.62 s
+[ 62/108] dispersive     M  gpu            t10  a32    5572.6 MC/s  setup   0.98 s  total   5.57 s
+[ 63/108] dispersive     M  gpu            t10  base    5217.9 MC/s  setup   1.03 s  total   5.66 s
+[ 64/108] dispersive     M  gpu            t10  a32    5576.9 MC/s  setup   1.00 s  total   5.61 s
+[ 65/108] dispersive     M  gpu            t10  base    5255.7 MC/s  setup   1.01 s  total   5.63 s
+[ 66/108] dispersive     M  gpu            t10  a32    5552.3 MC/s  setup   1.04 s  total   5.64 s
+[ 67/108] dispersive     L  gpu            t10  base    4429.6 MC/s  setup   3.57 s  total   8.39 s
+[ 68/108] dispersive     L  gpu            t10  a32    4536.3 MC/s  setup   3.60 s  total   8.52 s
+[ 69/108] dispersive     L  gpu            t10  base    4423.0 MC/s  setup   3.60 s  total   8.43 s
+[ 70/108] dispersive     L  gpu            t10  a32    4545.7 MC/s  setup   3.62 s  total   8.53 s
+[ 71/108] dispersive     L  gpu            t10  base    4422.8 MC/s  setup   3.58 s  total   8.41 s
+[ 72/108] dispersive     L  gpu            t10  a32    4625.7 MC/s  setup   3.62 s  total   8.56 s
+[ 73/108] antenna        S  gpu            t10  base    4351.5 MC/s  setup   0.22 s  total   4.16 s
+[ 74/108] antenna        S  gpu            t10  a32    4888.7 MC/s  setup   0.25 s  total   4.18 s
+[ 75/108] antenna        S  gpu            t10  base    4319.3 MC/s  setup   0.23 s  total   4.18 s
+[ 76/108] antenna        S  gpu            t10  a32    4922.1 MC/s  setup   0.25 s  total   4.18 s
+[ 77/108] antenna        S  gpu            t10  base    4324.4 MC/s  setup   0.25 s  total   4.21 s
+[ 78/108] antenna        S  gpu            t10  a32    4899.8 MC/s  setup   0.24 s  total   4.20 s
+[ 79/108] antenna        M  gpu            t10  base    5220.0 MC/s  setup   0.93 s  total   5.89 s
+[ 80/108] antenna        M  gpu            t10  a32    5410.4 MC/s  setup   0.94 s  total   5.89 s
+[ 81/108] antenna        M  gpu            t10  base    5204.5 MC/s  setup   0.93 s  total   5.90 s
+[ 82/108] antenna        M  gpu            t10  a32    5442.7 MC/s  setup   0.92 s  total   5.92 s
+[ 83/108] antenna        M  gpu            t10  base    5200.6 MC/s  setup   0.92 s  total   5.89 s
+[ 84/108] antenna        M  gpu            t10  a32    5425.5 MC/s  setup   0.96 s  total   5.90 s
+[ 85/108] antenna        L  gpu            t10  base    5139.9 MC/s  setup   2.93 s  total   7.92 s
+[ 86/108] antenna        L  gpu            t10  a32    5243.5 MC/s  setup   2.98 s  total   8.20 s
+[ 87/108] antenna        L  gpu            t10  base    5173.7 MC/s  setup   2.98 s  total   7.95 s
+[ 88/108] antenna        L  gpu            t10  a32    5238.5 MC/s  setup   2.97 s  total   7.89 s
+[ 89/108] antenna        L  gpu            t10  base    5181.6 MC/s  setup   2.94 s  total   7.90 s
+[ 90/108] antenna        L  gpu            t10  a32    5227.7 MC/s  setup   2.96 s  total   7.88 s
+[ 91/108] cylindrical    S  gpu            t10  base    4141.1 MC/s  setup   0.15 s  total   3.81 s
+[ 92/108] cylindrical    S  gpu            t10  a32    4391.1 MC/s  setup   0.14 s  total   3.81 s
+[ 93/108] cylindrical    S  gpu            t10  base    4083.5 MC/s  setup   0.15 s  total   3.83 s
+[ 94/108] cylindrical    S  gpu            t10  a32    4294.4 MC/s  setup   0.15 s  total   3.81 s
+[ 95/108] cylindrical    S  gpu            t10  base    4195.0 MC/s  setup   0.15 s  total   3.79 s
+[ 96/108] cylindrical    S  gpu            t10  a32    4257.8 MC/s  setup   0.16 s  total   3.84 s
+[ 97/108] cylindrical    M  gpu            t10  base    5631.0 MC/s  setup   0.68 s  total   5.38 s
+[ 98/108] cylindrical    M  gpu            t10  a32    5703.0 MC/s  setup   0.69 s  total   5.89 s
+[ 99/108] cylindrical    M  gpu            t10  base    5629.5 MC/s  setup   0.69 s  total   5.39 s
+[100/108] cylindrical    M  gpu            t10  a32    5750.1 MC/s  setup   0.68 s  total   5.84 s
+[101/108] cylindrical    M  gpu            t10  base    5685.3 MC/s  setup   0.68 s  total   5.34 s
+[102/108] cylindrical    M  gpu            t10  a32    5737.9 MC/s  setup   0.69 s  total   5.91 s
+[103/108] cylindrical    L  gpu            t10  base    6026.6 MC/s  setup   2.30 s  total   9.21 s
+[104/108] cylindrical    L  gpu            t10  a32    6083.1 MC/s  setup   2.26 s  total   9.08 s
+[105/108] cylindrical    L  gpu            t10  base    6021.2 MC/s  setup   2.34 s  total   9.24 s
+[106/108] cylindrical    L  gpu            t10  a32    6078.4 MC/s  setup   2.32 s  total   9.14 s
+[107/108] cylindrical    L  gpu            t10  base    6020.4 MC/s  setup   2.27 s  total   9.16 s
+[108/108] cylindrical    L  gpu            t10  a32    6059.6 MC/s  setup   2.31 s  total   9.16 s
+
+base: openEMS v0.37.0-100-g6890c3a (/Users/mattchan/opt/oems-base/bin/openEMS)
+case           size engine          thr  MCells timesteps      MC/s spread  setup s  total s  RSS MiB
+ideal          S    gpu              10    1.00     20956    6058.3   1.3%     0.13     3.77       88  trials kept tile 1
+ideal          M    gpu              10    8.00      3640    6741.7   1.4%     0.56     5.15      529  trials kept tile 2
+ideal          L    gpu              10   30.08       988    6370.6   3.2%     1.92     7.06     1892  trials kept tile 2
+pml            S    gpu              10    1.00     16393    4357.6   0.8%     0.16     4.13      184  trials kept tile 2
+pml            M    gpu              10    8.00      3185    5710.9   0.6%     0.72     5.65     1001  trials kept tile 3
+pml            L    gpu              10   30.08       754    5047.7   0.8%     2.32     7.17     3191  trials kept tile 1
+inhomogeneous  S    gpu              10    0.97     17212    4428.5   1.1%     0.19     4.15      185  trials kept tile 2
+inhomogeneous  M    gpu              10    7.88      3068    5296.9   0.3%     0.86     5.83     1011  trials kept tile 3
+inhomogeneous  L    gpu              10   30.08       780    5227.3   0.4%     2.77     7.69     3250  trials kept tile 1
+dispersive     S    gpu              10    1.00     17836    4717.5   1.1%     0.18     4.13      160  trials kept tile 2
+dispersive     M    gpu              10    8.00      2795    5222.7   0.7%     1.01     5.63     1239  trials kept tile 2
+dispersive     L    gpu              10   30.08       663    4423.0   0.2%     3.58     8.41     4227  trials kept tile 1
+antenna        S    gpu              10    0.97     16588    4324.4   0.7%     0.23     4.18      211  trials kept tile 2
+antenna        M    gpu              10    7.88      3016    5204.5   0.4%     0.93     5.89     1135  trials kept tile 3
+antenna        L    gpu              10   30.08       780    5173.7   0.8%     2.94     7.92     3304  trials kept tile 1
+cylindrical    S    gpu              10    1.03     14256    4141.1   2.7%     0.15     3.81      139  trials kept tile 1
+cylindrical    M    gpu              10    8.12      3017    5631.0   1.0%     0.68     5.38      716  trials kept tile 3
+cylindrical    L    gpu              10   29.51      1294    6021.2   0.1%     2.30     9.21     2941  trials kept tile 2
+
+a32: openEMS v0.37.0-100-g6890c3a (/Users/mattchan/opt/oems-a32/bin/openEMS)
+case           size engine          thr  MCells timesteps      MC/s spread  setup s  total s  RSS MiB
+ideal          S    gpu              10    1.00     23517    6800.6   3.2%     0.13     3.78       87  trials kept tile 1
+ideal          M    gpu              10    8.00      3666    6834.8   1.0%     0.57     5.14      528  trials kept tile 2
+ideal          L    gpu              10   30.08      1001    6472.8   3.9%     1.92     7.05     1895  trials kept tile 2
+pml            S    gpu              10    1.00     17745    4747.5   0.6%     0.16     4.11      183  trials kept tile 2
+pml            M    gpu              10    8.00      3289    5920.5   0.7%     0.71     5.62     1001  trials kept tile 3
+pml            L    gpu              10   30.08       754    5069.2   1.8%     2.34     7.15     3191  trials kept tile 1
+inhomogeneous  S    gpu              10    0.97     19240    5039.8   0.9%     0.19     4.15      185  trials kept tile 2
+inhomogeneous  M    gpu              10    7.88      3172    5477.8   0.3%     0.85     5.80     1012  trials kept tile 3
+inhomogeneous  L    gpu              10   30.08       832    5259.6   0.4%     2.76     7.90     3239  trials kept tile 1
+dispersive     S    gpu              10    1.00     19630    5217.9   0.4%     0.19     4.14      164  trials kept tile 2
+dispersive     M    gpu              10    8.00      2938    5572.6   0.4%     1.00     5.61     1169  trials kept tile 2
+dispersive     L    gpu              10   30.08       689    4545.7   2.0%     3.62     8.53     4218  trials kept tile 1
+antenna        S    gpu              10    0.97     18720    4899.8   0.7%     0.25     4.18      214  trials kept tile 2
+antenna        M    gpu              10    7.88      3120    5425.5   0.6%     0.94     5.90     1130  trials kept tile 3
+antenna        L    gpu              10   30.08       780    5238.5   0.3%     2.97     7.89     3308  trials kept tile 1
+cylindrical    S    gpu              10    1.03     14688    4294.4   3.1%     0.15     3.81      139  trials kept tile 1
+cylindrical    M    gpu              10    8.12      3448    5737.9   0.8%     0.69     5.89      722  trials kept tile 3
+cylindrical    L    gpu              10   29.51      1294    6078.4   0.4%     2.31     9.14     2946  trials kept tile 2
+
+compare base (A) with a32 (B)
+  A: openEMS v0.37.0-100-g6890c3a, Apple M4 Max, 10 cores, macOS-27.2.1-arm64-arm-64bit, 2026-12-15T00:32:05
+  B: openEMS v0.37.0-100-g6890c3a, Apple M4 Max, 10 cores, macOS-27.2.1-arm64-arm-64bit, 2026-12-15T00:32:05
+case           size engine         thr A/B    A MC/s    B MC/s    B/A  spread   change setup B/A  probes
+ideal          S    gpu              10/10    6058.3    6800.6  1.123    3.2%     +12%      1.01  identical
+ideal          M    gpu              10/10    6741.7    6834.8  1.014    1.4%    noise      1.02  identical
+ideal          L    gpu              10/10    6370.6    6472.8  1.016    3.9%    noise      1.00  identical
+pml            S    gpu              10/10    4357.6    4747.5  1.089    0.8%      +9%      1.01  identical
+pml            M    gpu              10/10    5710.9    5920.5  1.037    0.7%      +4%      0.99  identical
+pml            L    gpu              10/10    5047.7    5069.2  1.004    1.8%    noise      1.01  identical
+inhomogeneous  S    gpu              10/10    4428.5    5039.8  1.138    1.1%     +14%      0.99  identical
+inhomogeneous  M    gpu              10/10    5296.9    5477.8  1.034    0.3%      +3%      0.99  identical
+inhomogeneous  L    gpu              10/10    5227.3    5259.6  1.006    0.4%    noise      1.00  identical
+dispersive     S    gpu              10/10    4717.5    5217.9  1.106    1.1%     +11%      1.05  identical
+dispersive     M    gpu              10/10    5222.7    5572.6  1.067    0.7%      +7%      0.99  identical
+dispersive     L    gpu              10/10    4423.0    4545.7  1.028    2.0%    noise      1.01  identical
+antenna        S    gpu              10/10    4324.4    4899.8  1.133    0.7%     +13%      1.06  identical
+antenna        M    gpu              10/10    5204.5    5425.5  1.042    0.6%      +4%      1.01  identical
+antenna        L    gpu              10/10    5173.7    5238.5  1.013    0.8%    noise      1.01  identical
+cylindrical    S    gpu              10/10    4141.1    4294.4  1.037    3.1%      +4%      1.01  identical
+cylindrical    M    gpu              10/10    5631.0    5737.9  1.019    1.0%    noise      1.00  identical
+cylindrical    L    gpu              10/10    6021.2    6078.4  1.009    0.4%    noise      1.00  identical
+
+results: /Users/mattchan/opt/src/openEMS-fast/perf/runs/1215-0029-base-vs-a32/result.json
+background CPU during the run: mean 56%, max 309% (100% = one core)
