@@ -272,6 +272,22 @@ std::string GPU_Backend_Metal::GetName() const
 	return std::string("Metal (") + [[d->device name] UTF8String] + ")";
 }
 
+// Metal does not report the system level cache. The tiles of the temporal blocking for 32 MiB were
+// fastest on an M4 Max (+6..16 % on the 8 and 30 M cell models of benchmark/bench.py over the
+// unknown cache, never slower; 16 and 64 MiB were slower on some); the Max and Ultra chips only, the
+// others keep the trials over 8 to 256 MiB. OPENEMS_GPU_CACHE overrides it.
+size_t GPU_Backend_Metal::CacheBytes(std::string& source) const
+{
+	const std::string name = [[d->device name] UTF8String];
+	if ((name.find("Apple M")==0) && ((name.find(" Max")!=std::string::npos) || (name.find(" Ultra")!=std::string::npos)))
+	{
+		source = "assumed for the tiles of an " + name;
+		return (size_t)32 << 20;
+	}
+	source.clear();
+	return 0;
+}
+
 bool GPU_Backend_Metal::Init(const Operator* op, const GPU_CellModel& m)
 {
 	// the kernels reach the model through the gpuAddress of its buffers
@@ -341,6 +357,17 @@ bool GPU_Backend_Metal::Init(const Operator* op, const GPU_CellModel& m)
 
 	// the index arithmetic in 32 bit where all values of a field have such an index (fewer instructions)
 	d->cm_a32 = 3*d->numCells <= std::numeric_limits<uint32_t>::max();
+	if (const char* env = getenv("OPENEMS_METAL_COARSEN"))
+	{
+		const std::string c(env);
+		if (!c.empty())
+		{
+			if ((c!="z2") && (c!="z4") && (c!="x2") && (c!="x4") && (c!="x8"))
+				throw std::invalid_argument("GPU_Backend_Metal: OPENEMS_METAL_COARSEN must be z2, z4, x2, x4 or x8");
+			d->coarsen = c;
+			(c[0]=='z' ? d->cz : d->cx) = c[1]-'0';
+		}
+	}
 	// compile the kernels now, not in the first timestep
 	d->Pipeline(d->UpdateKernel(true));
 	d->Pipeline(d->UpdateKernel(false));
@@ -362,7 +389,8 @@ void GPU_Backend_Metal::Update(bool voltages, const Engine_Box& box)
 	const uint32_t grid[3] = {d->dim.nx, d->dim.ny, d->dim.nz};   // CM_Grid
 	[enc setBytes:grid length:sizeof(grid) atIndex:4];
 	[enc setBytes:&b length:sizeof(CM_Box) atIndex:5];
-	d->Dispatch(pso, b.z1-b.z0, b.y1-b.y0, b.x1-b.x0);
+	const unsigned int cz = d->cm_a32 ? d->cz : 1, cx = d->cm_a32 ? d->cx : 1;
+	d->Dispatch(pso, (b.z1-b.z0+cz-1)/cz, b.y1-b.y0, (b.x1-b.x0+cx-1)/cx);
 }
 
 void GPU_Backend_Metal::UpdateVoltages(const Engine_Box& box) {Update(true, box);}

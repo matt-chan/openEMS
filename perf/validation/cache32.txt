@@ -1,0 +1,621 @@
+== Engine_Compare.py, cache32 2026-12-15 01:28:59
+Testing case: excitation
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 1 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 5.6e-05 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 5.6e-05 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [excitation]
+Testing case: pml
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 1 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 5.4e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 5.4e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [pml]
+Testing case: mur
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Engine_Ext_Mur_ABC::Engine_Ext_Mur_ABC: Warning: Excitation inside the Mur-ABC #0-1 found!!!!  Mur-ABC will be switched on after excitation is done at 341 timesteps!!! 
+  reference backend: compared 2 probe files and 1 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 7.4e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 7.4e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [mur]
+Testing case: materials
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 4.3e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 4.2e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 8.0e-07 from the reference backend
+PASS [materials]
+Testing case: lumped
+  reference backend: compared 4 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.6e-05 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.6e-05 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [lumped]
+Testing case: lumped_pml
+  reference backend: compared 4 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 2.9e-05 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 2.9e-05 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [lumped_pml]
+Testing case: tfsf
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcNumericPhaseVelocity: Newton iteration estimated solution: 0.999924*c0 in 3 iterations.
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 4 probe files and 1 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.3e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.3e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [tfsf]
+Testing case: absorbers
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 9.9e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 9.9e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [absorbers]
+Testing case: absorber_x
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  CPU engine: max. deviation 6.3e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 6.3e-06 of the peak value
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [absorber_x]
+Testing case: cylinder_closed
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 3 probe files and 5 field dumps with the CPU engine, max. deviation 1.0e-06 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.5e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.5e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 3.8e-30 from the reference backend
+PASS [cylinder_closed]
+Testing case: cylinder_wedge
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 1.2e-06 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.2e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.2e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [cylinder_wedge]
+Testing case: cylinder_dispersive
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 3 probe files and 0 field dumps with the CPU engine, max. deviation 2.7e-06 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 3.3e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 3.3e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [cylinder_dispersive]
+Testing case: multigrid
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 6 probe files and 1 field dumps with the CPU engine, max. deviation 1.1e-06 of the peak value
+  CPU engine: max. deviation 9.9e-07 of the peak value
+  Metal backend: max. deviation 1.0e-06 of the peak value
+  Metal backend on the cell model: max. deviation 3.6e-32 from the reference backend
+PASS [multigrid]
+Testing case: multigrid2
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 6 probe files and 1 field dumps with the CPU engine, max. deviation 2.0e-06 of the peak value
+  CPU engine: max. deviation 1.8e-06 of the peak value
+  Metal backend: max. deviation 2.7e-06 of the peak value
+  Metal backend on the cell model: max. deviation 1.7e-32 from the reference backend
+PASS [multigrid2]
+Testing case: multigrid_wedge
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 2340 timesteps or 1.43271e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 6 probe files and 1 field dumps with the CPU engine, max. deviation 1.8e-06 of the peak value
+  CPU engine: max. deviation 5.8e-06 of the peak value
+  Metal backend: max. deviation 3.9e-06 of the peak value
+  Metal backend on the cell model: max. deviation 3.1e-06 from the reference backend
+PASS [multigrid_wedge]
+Testing case: multigrid_snapshot
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 12432 timesteps or 1.43249e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 2 field dumps with the CPU engine, max. deviation 4.9e-07 of the peak value
+  CPU engine: max. deviation 5.6e-07 of the peak value
+  Metal backend: max. deviation 5.6e-07 of the peak value
+  Metal backend on the cell model: max. deviation 1.2e-08 from the reference backend
+PASS [multigrid_snapshot]
+Testing case: dispersive_pml
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.6e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.6e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 1.0e-32 from the reference backend
+PASS [dispersive_pml]
+Testing case: 3d_mixed
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 4 probe files and 2 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 9.7e-07 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 9.7e-07 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [3d_mixed]
+Testing case: steady_state
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.7e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.7e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [steady_state]
+Testing case: dumps
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 520 timesteps or 7.16678e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 12 field dumps with the CPU engine, max. deviation 8.3e-07 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 8.0e-07 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 7.6e-07 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 1.0e-06 from the reference backend
+PASS [dumps]
+Testing case: dumps_snapshot
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 15 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 2.7e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 3.1e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 2.8e-06 from the reference backend
+PASS [dumps_snapshot]
+Testing case: coax_resonator
+  reference backend: compared 4 probe files and 0 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.0e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 9.7e-07 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 4.6e-07 from the reference backend
+PASS [coax_resonator]
+Testing case: graded_mesh
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 660 timesteps or 6.36902e-10 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 0 field dumps with the CPU engine, max. deviation 8.8e-07 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.1e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.1e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 4.7e-07 from the reference backend
+PASS [graded_mesh]
+Testing case: pml_graded
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 1 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 4.0e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 4.0e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [pml_graded]
+Testing case: dumps_snapshot_host_dft
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+  reference backend: compared 2 probe files and 15 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 2.7e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 3.1e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 2.8e-06 from the reference backend
+PASS [dumps_snapshot_host_dft]
+Testing case: sar
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+Operator::CalcGaussianPulsExcitation: Requested excitation pusle would be 992 timesteps or 1.91043e-09 s long. Cutting to max number of timesteps!
+openEMS::SetupFDTD: Warning, max. number of timesteps is smaller than three times the excitation. 
+	You may want to choose a higher number of max. timesteps... 
+Operator::CleanupMaterialStorage(): Delete the material table, no dump needs it...
+ProcessFieldsSAR::InitProcess(): Warning, interpolation type is not supported, resetting to CELL!
+SetAveragingMethod: Setting averaging method to SIMPLE
+  reference backend: compared 2 probe files and 1 field dumps with the CPU engine, max. deviation 0.0e+00 of the peak value
+  reference backend blocked: bit-identical to its flat sweep
+  CPU engine: max. deviation 1.0e-06 of the peak value
+  CPU engine blocked: bit-identical to its flat sweep
+  Metal backend: max. deviation 1.0e-06 of the peak value
+  Metal backend blocked: bit-identical to its flat sweep
+  Metal backend on the cell model: max. deviation 0.0e+00 from the reference backend
+PASS [sar]
+CPU engine blocked in 22 cases: excitation, pml, mur, materials, lumped, lumped_pml, tfsf, absorbers, absorber_x, cylinder_closed, cylinder_wedge, cylinder_dispersive, dispersive_pml, 3d_mixed, steady_state, dumps, dumps_snapshot, coax_resonator, graded_mesh, pml_graded, dumps_snapshot_host_dft, sar
+  across tile borders along both axes in 17: excitation, pml, mur, lumped, lumped_pml, tfsf, cylinder_closed, cylinder_wedge, cylinder_dispersive, 3d_mixed, dumps, dumps_snapshot, coax_resonator, graded_mesh, pml_graded, dumps_snapshot_host_dft, sar
+GPU engine blocked in 21 cases: excitation, pml, mur, materials, lumped, lumped_pml, tfsf, absorbers, cylinder_closed, cylinder_wedge, cylinder_dispersive, dispersive_pml, 3d_mixed, steady_state, dumps, dumps_snapshot, coax_resonator, graded_mesh, pml_graded, dumps_snapshot_host_dft, sar
+  across tile borders in 18: excitation, pml, mur, lumped, lumped_pml, tfsf, absorbers, cylinder_closed, cylinder_wedge, cylinder_dispersive, 3d_mixed, dumps, dumps_snapshot, coax_resonator, graded_mesh, pml_graded, dumps_snapshot_host_dft, sar
+  across tile borders along both axes in 15: excitation, pml, mur, lumped, lumped_pml, tfsf, cylinder_wedge, 3d_mixed, dumps, dumps_snapshot, coax_resonator, graded_mesh, pml_graded, dumps_snapshot_host_dft, sar
+PASS
+PASS: 26 cases; Metal vs reference backend max 3.1e-06 in 26 cases (identical to the baseline in every case); Metal vs basic engine max 5.6e-05

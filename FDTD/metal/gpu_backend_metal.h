@@ -53,6 +53,7 @@ public:
 	virtual ~GPU_Backend_Metal();
 
 	virtual std::string GetName() const;
+	virtual size_t CacheBytes(std::string& source) const;
 
 	virtual bool Init(const Operator* op, const GPU_CellModel& model);
 
