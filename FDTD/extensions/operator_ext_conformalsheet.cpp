@@ -83,8 +83,9 @@ Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op, double fr
 				std::cerr << "Operator_Ext_ConformalSheet: a conformal sheet must be drawn as a polyhedron (triangles), primitive " << prim->GetID() << " ignored" << std::endl;
 				continue;
 			}
-			if (prim->GetTransform())
-				std::cerr << "Operator_Ext_ConformalSheet: the transform of primitive " << prim->GetID() << " is ignored" << std::endl;
+			CSTransform* tr = prim->GetTransform();
+			if (tr && !tr->HasTransform())
+				tr = NULL;
 			for (unsigned int f=0; f<poly->GetNumFaces(); ++f)
 			{
 				unsigned int nv = 0;
@@ -96,8 +97,11 @@ Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op, double fr
 					for (int a=0; a<3; ++a)
 					{
 						const double* p = poly->GetVertex(idx[a]);
-						for (int d=0; d<3; ++d)
-							t.p[a][d] = p[d];
+						if (tr)
+							tr->Transform(p, t.p[a]);
+						else
+							for (int d=0; d<3; ++d)
+								t.p[a][d] = p[d];
 					}
 					double e1[3], e2[3];
 					for (int d=0; d<3; ++d)
