@@ -94,7 +94,7 @@ protected:
 	std::vector<Tri> m_Tri;
 
 	// the cut elements, by their key (n, pos)
-	struct Cut {double t; bool pecLo, pecHi; uint32_t tri;};   //!< an edge: the crossing at t of its length; parts too short are PEC
+	struct Cut {double t; bool pecLo, pecHi; uint32_t tri; double fLo, fHi;};   //!< fLo, fHi: the free length of each part (off any sheet in the edge's line)   //!< an edge: the crossing at t of its length; parts too short are PEC
 	std::unordered_map<uint64_t, Cut> m_CutEdges;
 	std::vector<uint64_t> m_PECEdges;            //!< edges on a sheet
 	std::vector<uint32_t> m_PECTri;              //!< and a triangle they lie on

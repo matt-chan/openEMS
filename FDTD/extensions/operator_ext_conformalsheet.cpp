@@ -347,20 +347,20 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 					}
 				}
 				double fc = 0;
+				std::vector<std::pair<double, double>> merged;
 				if (!cover.empty())
 				{
 					std::sort(cover.begin(), cover.end());
-					double a = cover[0].first, b = cover[0].second;
+					merged.push_back(cover[0]);
 					for (size_t i=1; i<cover.size(); ++i)
 					{
-						if (cover[i].first>b)
-						{
-							fc += b-a;
-							a = cover[i].first;
-						}
-						b = std::max(b, cover[i].second);
+						if (cover[i].first>merged.back().second)
+							merged.push_back(cover[i]);
+						else
+							merged.back().second = std::max(merged.back().second, cover[i].second);
 					}
-					fc += b-a;
+					for (const auto& iv : merged)
+						fc += iv.second-iv.first;
 					// along the edge (a sheet ending on its line, an edge running along a sheet's border): the
 					// whole edge on it, or partly; the rest of it is free, its capacitance C/(free part)
 					if (fc>=1-m_EMin)
@@ -377,11 +377,21 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 					m_PECEdges.push_back(k);
 					m_PECTri.push_back(pecTri);
 					if (ts.size()==1)
-						m_CutEdges[k] = {ts[0], true, true, tri};
+						m_CutEdges[k] = {ts[0], true, true, tri, 0, 0};
 					continue;
 				}
 				if (ts.size()==1)
-					m_CutEdges[k] = {ts[0], ts[0]<m_EMin, (1-ts[0])<m_EMin, tri};
+				{
+					// each part's free length: off the sheets that lie in the edge's line (where one meets the
+					// crossing sheet, that part is joined to it)
+					double fLo = ts[0], fHi = 1-ts[0];
+					for (const auto& iv : merged)
+					{
+						fLo -= std::max(0.0, std::min(iv.second, ts[0])-iv.first);
+						fHi -= std::max(0.0, iv.second-std::max(iv.first, ts[0]));
+					}
+					m_CutEdges[k] = {ts[0], fLo<m_EMin, fHi<m_EMin, tri, fLo, fHi};
+				}
 				else if (ts.size()>1)
 					++m_numTouched;
 			}
@@ -700,7 +710,7 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 		if (!ce.second.pecLo)
 		{
 			voltOf[ce.first] = m_Volt.size();
-			m_Volt.push_back({engine(n, p), 0, 0, C/t, G/t, {}});
+			m_Volt.push_back({engine(n, p), 0, 0, C/ce.second.fLo, G/ce.second.fLo, {}});
 		}
 		else
 			++m_numPECParts;
@@ -709,7 +719,7 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 			const int32_t g = (int32_t)m_numGhost[0]++;
 			hiGhost[ce.first] = g;
 			ghostVoltOf[ce.first] = m_Volt.size();
-			m_Volt.push_back({ghost(g, n, p), 0, 0, C/(1-t), G/(1-t), {}});
+			m_Volt.push_back({ghost(g, n, p), 0, 0, C/ce.second.fHi, G/ce.second.fHi, {}});
 		}
 		else
 			++m_numPECParts;
@@ -1193,6 +1203,15 @@ void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
 		}
 		ostr << " Cut edges x/y/z\t: " << per[0] << "/" << per[1] << "/" << per[2] << ", " << ends << " with a PEC end" << std::endl;
 	}
+	if (std::getenv("OPENEMS_SHEET_DEBUG"))
+		for (const auto& pe : m_PartEdges)
+		{
+			int n;
+			unsigned int p[3];
+			FromKey(pe.first, n, p);
+			ostr << "  edge partly on a sheet: dir " << n << " at " << m_Op->GetDiscLine(0, p[0]) << " " << m_Op->GetDiscLine(1, p[1])
+				 << " " << m_Op->GetDiscLine(2, p[2]) << ", free " << pe.second << std::endl;
+		}
 	if (m_numTouched)
 		ostr << " Edges crossed twice\t: " << m_numTouched << " (left uncut)" << std::endl;
 	if (m_dTPower>0)
