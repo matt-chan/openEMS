@@ -112,6 +112,11 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 			{
 				std::vector<CSPrimitives*> vPrims = op->GetPrimitivesBoundBox(pos[0], pos[1], -1,
 					(CSProperties::PropertyType)(CSProperties::MATERIAL | CSProperties::METAL));
+				// a lumped element (a port) keeps its edges as they are: it reads and drives their voltage
+				std::vector<CSPrimitives*> vLumped = op->GetPrimitivesBoundBox(pos[0], pos[1], -1, CSProperties::LUMPED_ELEMENT);
+				auto inLumped = [&](const double* p) {
+					return !vLumped.empty() && (CSX->GetPropertyByCoordPriority(p, vLumped, false)!=NULL);
+				};
 				auto inMetal = [&](const double* p) {
 					return IsConformal(CSX->GetPropertyByCoordPriority(p, vPrims, false));
 				};
@@ -138,7 +143,11 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 						// the edge n from pos to pos+1 along n
 						if (hasN)
 						{
-							const float f = edgeFree(n, pos);
+							double m[3];
+							for (int k=0; k<3; ++k)
+								m[k] = op->GetDiscLine(k, pos[k]);
+							m[n] = 0.5*(m[n] + op->GetDiscLine(n, pos[n]+1));
+							const float f = inLumped(m) ? 1.0f : edgeFree(n, pos);
 							if (f<1)
 								out.push_back({{pos[0], pos[1], pos[2]}, (uint8_t)n, 0, f});
 						}
@@ -158,7 +167,9 @@ bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 									free += !inMetal(c);
 								}
 							}
-							if (free<S*S)
+							c[nP] = 0.5*(a0+a1);
+							c[nPP] = 0.5*(b0+b1);
+							if ((free<S*S) && !inLumped(c))
 								out.push_back({{pos[0], pos[1], pos[2]}, (uint8_t)n, 1, (float)free/(S*S)});
 						}
 					}
