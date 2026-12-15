@@ -8,7 +8,7 @@ here=$(cd "$(dirname "$0")" && pwd)
 for n in $(seq 1 $rep); do
   d=${TMPDIR:-/tmp}/realcase-$name-$engine-$n; rm -rf "$d"; mkdir -p "$d"; cd "$d"
   t0=$(python3 -c 'import time; print(time.time())')
-  "$HOME/opt/oems-$name/bin/openEMS" "$here/cases/loretta_flex.xml" --engine=$engine "$@" > log.txt 2>&1
+  "$HOME/personal/openEMS/installs/oems-$name/bin/openEMS" "$here/cases/loretta_flex.xml" --engine=$engine "$@" > log.txt 2>&1
   rc=$?
   t1=$(python3 -c 'import time; print(time.time())')
   printf "%s %s run %d: rc %d wall %.1f s, %s\n" "$name" "$engine" $n $rc $(echo "$t1 - $t0" | bc) "$(grep -o 'Speed: [0-9.]* MCells/s' log.txt | tail -1)"

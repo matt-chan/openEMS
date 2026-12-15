@@ -1,5 +1,5 @@
 #!/bin/bash
-# The correctness gate of a build ~/opt/oems-<name>, see perf/README.md.
+# The correctness gate of a build ~/personal/openEMS/installs/oems-<name>, see perf/README.md.
 #   perf/validate.sh <name> [--arith]
 # 1. python/Tests/Engine_Compare.py on the build's library: every engine against the basic engine on 26
 #    models (Metal within 1e-4 of the peak, blocked runs bit-identical to flat ones, ...).
@@ -17,7 +17,7 @@ log="$here/validation/$name.txt"
 work=$(mktemp -d)
 cd "$work"
 echo "== Engine_Compare.py, $name $(date '+%F %T')" > "$log"
-TMPDIR="$work" DYLD_LIBRARY_PATH="$HOME/opt/oems-$name/lib" OPENEMS_ENGINE=${OPENEMS_ENGINE:-} \
+TMPDIR="$work" DYLD_LIBRARY_PATH="$HOME/personal/openEMS/installs/oems-$name/lib" OPENEMS_ENGINE=${OPENEMS_ENGINE:-} \
   "$py" "$here/../python/Tests/Engine_Compare.py" >> "$log" 2>&1
 rc=$?
 rm -rf "$work"

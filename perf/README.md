@@ -3,7 +3,7 @@
 Hill climbing on the Metal GPU engine (`--engine=gpu`): one change at a time, kept only if it
 passes the correctness gate and is measurably faster. Results in [LOG.md](LOG.md).
 
-    perf/build.sh <name>          # build the working tree, install to ~/opt/oems-<name>, run ctest
+    perf/build.sh <name>          # build the working tree, install to ~/personal/openEMS/installs/oems-<name>, run ctest
     perf/validate.sh <name>       # correctness gate (below); --arith for a change that rounds differently on purpose
     perf/bench.sh <base> <cand>   # interleaved A/B, Metal engine, 6 cases x S/M/L, 3 runs each
 

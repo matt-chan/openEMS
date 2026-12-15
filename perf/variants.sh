@@ -24,7 +24,7 @@ done
 # the lock other work on this Mac honours (no heavy jobs while it exists)
 echo "$$ $(date '+%F %T') $dir" > "$here/BENCHING"
 trap 'kill $watcher 2>/dev/null || true; rm -f "$here/BENCHING"; rmdir "$here/.gpujob" 2>/dev/null' EXIT
-"$py" "$here/../benchmark/bench.py" run --engine gpu --repeat 3 --openems "$HOME/opt/oems-$name/bin/openEMS" \
+"$py" "$here/../benchmark/bench.py" run --engine gpu --repeat 3 --openems "$HOME/personal/openEMS/installs/oems-$name/bin/openEMS" \
   --workdir "$dir" "$@" > "$dir.log" 2>&1 || true
 kill $watcher 2>/dev/null || true
 awk 'NF>=2 && $1 ~ /^[0-9]+:/ {s+=$2; n++; if ($2>m) m=$2; if (NF>=3) {g+=$3; ng++}} END {printf "background CPU during the run: mean %.0f%%, max %.0f%% (100%% = one core); GPU busy mean %.0f%% (incl. setup gaps)\n", s/n, m, (ng ? g/ng : -1)}' "$dir.load" | tee -a "$dir.log"

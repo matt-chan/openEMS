@@ -11,6 +11,6 @@ out="$here/profiles/$b-$name.trace"; rm -rf "$out"
 work=$(mktemp -d); cd "$work"
 touch "$here/BENCHING"; trap 'rm -f "$here/BENCHING"; rmdir "$here/.gpujob"' EXIT
 env "$@" xcrun xctrace record --template 'Metal System Trace' --instrument 'Metal GPU Counters' --time-limit ${secs}s \
-  --output "$out" --launch -- "$HOME/opt/oems-$b/bin/openEMS" "$xml" --engine=gpu -v > "$work/xctrace.log" 2>&1
+  --output "$out" --launch -- "$HOME/personal/openEMS/installs/oems-$b/bin/openEMS" "$xml" --engine=gpu -v > "$work/xctrace.log" 2>&1
 tail -3 "$work/xctrace.log"
 echo "$out"

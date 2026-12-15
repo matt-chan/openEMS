@@ -1,13 +1,13 @@
 #!/bin/bash
 # Matt's rule (2026-12-15): the algorithm thread's queued or running jobs go first. Its jobs run under
-# ~/opt/src/openEMS-algo/perf/guard.sh, so wait while any guard.sh process exists (or the file
-# ~/opt/src/openEMS-algo/perf/QUEUED does, or the folder .../perf/algo-busy/ holds a file: one per
+# ~/personal/openEMS/src/openEMS-algo/perf/guard.sh, so wait while any guard.sh process exists (or the file
+# ~/personal/openEMS/src/openEMS-algo/perf/QUEUED does, or the folder .../perf/algo-busy/ holds a file: one per
 # queued or running job, the algorithm thread's own signal), checked every 10 s.
 waited=0
 busy() {
   pgrep -f 'openEMS-algo/perf/guard.sh' > /dev/null && return 0
-  [ -e "$HOME/opt/src/openEMS-algo/perf/QUEUED" ] && return 0
-  [ -n "$(ls -A "$HOME/opt/src/openEMS-algo/perf/algo-busy" 2>/dev/null)" ] && return 0
+  [ -e "$HOME/personal/openEMS/src/openEMS-algo/perf/QUEUED" ] && return 0
+  [ -n "$(ls -A "$HOME/personal/openEMS/src/openEMS-algo/perf/algo-busy" 2>/dev/null)" ] && return 0
   return 1
 }
 while busy; do
