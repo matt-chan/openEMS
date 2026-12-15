@@ -23,7 +23,9 @@
 
 #include <cstdlib>
 #include <algorithm>
-#include <mutex>
+#include <cmath>
+#include <string>
+#include "tools/global.h"
 
 static double EnvDouble(const char* name, double def)
 {
@@ -56,7 +58,7 @@ Operator_Ext_Conformal::Operator_Ext_Conformal(Operator* op) : Operator_Extensio
 	m_Samples = std::max(2, (int)EnvDouble("OPENEMS_CONFORMAL_SAMPLES", m_Samples));
 }
 
-bool Operator_Ext_Conformal::BuildECExtension()
+bool Operator_Ext_Conformal::BuildECExtension(double& dT)
 {
 	Operator* op = m_Op;
 	ContinuousStructure* CSX = op->CSX;
@@ -196,7 +198,155 @@ bool Operator_Ext_Conformal::BuildECExtension()
 				++m_numEdges[1];
 			}
 		}
+
+	// the timestep of the changed circuit values
+	m_dT0 = dT;
+	const char* mode = std::getenv("OPENEMS_CONFORMAL_DT");
+	if (mode && (std::string(mode)=="rennings"))
+	{
+		op->CalcTimestep();   // sets dT (the operator's)
+		dT = std::min(dT, m_dT0);
+	}
+	else
+	{
+		for (int n=0; n<3; ++n)
+		{
+			lo[n] = (lo[n]>2) ? lo[n]-2 : 0;
+			hi[n] = std::min(hi[n]+2, numLines[n]-1);
+		}
+		const double lambda = MaxEigenvalue(lo, hi);
+		m_dTPower = EnvDouble("OPENEMS_CONFORMAL_DTSAFETY", 0.85) * 2/sqrt(lambda);
+		dT = std::min(dT, m_dTPower);
+	}
 	return true;
+}
+
+double Operator_Ext_Conformal::MaxEigenvalue(const unsigned int lo[3], const unsigned int hi[3]) const
+{
+	// the largest eigenvalue of C^-1 K^T L^-1 K on the voltages of the edges inside [lo, hi] (the others 0): the
+	// square of the highest angular frequency of the circuit there, by power iteration; the leapfrog update is
+	// stable below dT = 2/sqrt(lambda)
+	Operator* op = m_Op;
+	const unsigned int N[3] = {hi[0]-lo[0]+1, hi[1]-lo[1]+1, hi[2]-lo[2]+1};
+	const size_t num = (size_t)N[0]*N[1]*N[2];
+	auto idx = [&](unsigned int x, unsigned int y, unsigned int z) {return ((size_t)x*N[1] + y)*N[2] + z;};
+	std::vector<double> C[3], iL[3], V[3], I[3], W[3];
+	for (int n=0; n<3; ++n)
+	{
+		C[n].assign(num, 0); iL[n].assign(num, 0); V[n].assign(num, 0); I[n].assign(num, 0); W[n].assign(num, 0);
+	}
+	unsigned int pos[3], p[3];
+	for (p[0]=0; p[0]<N[0]; ++p[0])
+		for (p[1]=0; p[1]<N[1]; ++p[1])
+			for (p[2]=0; p[2]<N[2]; ++p[2])
+				for (int n=0; n<3; ++n)
+				{
+					const int nP = (n+1)%3, nPP = (n+2)%3;
+					for (int k=0; k<3; ++k)
+						pos[k] = lo[k] + p[k];
+					const size_t i = idx(p[0], p[1], p[2]);
+					if (p[n]+1<N[n])
+					{
+						C[n][i] = op->GetEC(Operator::EC_CAP, n, pos);
+						V[n][i] = (C[n][i]>0) ? 1.0 + 0.1*((i*2654435761u + n) % 97)/97.0 : 0;   // a start with every mode in it
+					}
+					if ((p[nP]+1<N[nP]) && (p[nPP]+1<N[nPP]))
+					{
+						const double L = op->GetEC(Operator::EC_IND, n, pos);
+						iL[n][i] = (L>0) ? 1/L : 0;
+					}
+				}
+
+	// the edges this extension makes PEC stay 0
+	for (const Edge& e : m_PEC)
+	{
+		if ((e.pos[0]<lo[0]) || (e.pos[0]>hi[0]) || (e.pos[1]<lo[1]) || (e.pos[1]>hi[1]) || (e.pos[2]<lo[2]) || (e.pos[2]>hi[2]))
+			continue;
+		const size_t i = idx(e.pos[0]-lo[0], e.pos[1]-lo[1], e.pos[2]-lo[2]);
+		C[e.n][i] = 0;
+		V[e.n][i] = 0;
+	}
+
+	double lambda = 0;
+	const int iterations = (int)EnvDouble("OPENEMS_CONFORMAL_ITER", 600);
+	std::vector<double> part(2*op->GetBuildThreads());
+	for (int it=0; it<iterations; ++it)
+	{
+		// I = L^-1 K V on the faces; num = V^T K^T L^-1 K V
+		std::fill(part.begin(), part.end(), 0.0);
+		op->ParallelFor(N[0], [&](unsigned int t, size_t b, size_t e) {
+			for (unsigned int x=b; x<e; ++x)
+				for (unsigned int y=0; y<N[1]; ++y)
+					for (unsigned int z=0; z<N[2]; ++z)
+					{
+						const unsigned int q[3] = {x, y, z};
+						const size_t i = idx(x, y, z);
+						for (int n=0; n<3; ++n)
+						{
+							if (iL[n][i]==0)
+								continue;
+							const int nP = (n+1)%3, nPP = (n+2)%3;
+							unsigned int a[3] = {q[0], q[1], q[2]}, c[3] = {q[0], q[1], q[2]};
+							++a[nPP]; ++c[nP];
+							const double k = V[nP][i] - V[nP][idx(a[0], a[1], a[2])] - V[nPP][i] + V[nPP][idx(c[0], c[1], c[2])];
+							I[n][i] = iL[n][i]*k;
+							part[2*t] += k*k*iL[n][i];
+						}
+					}
+		});
+		// W = C^-1 K^T I on the edges; den = V^T C V
+		op->ParallelFor(N[0], [&](unsigned int t, size_t b, size_t e) {
+			for (unsigned int x=b; x<e; ++x)
+				for (unsigned int y=0; y<N[1]; ++y)
+					for (unsigned int z=0; z<N[2]; ++z)
+					{
+						const unsigned int q[3] = {x, y, z};
+						const size_t i = idx(x, y, z);
+						for (int n=0; n<3; ++n)
+						{
+							if (C[n][i]==0)
+								continue;
+							const int nP = (n+1)%3, nPP = (n+2)%3;
+							double k = I[nPP][i] - I[nP][i];
+							if (q[nP]>0)
+							{
+								unsigned int a[3] = {q[0], q[1], q[2]};
+								--a[nP];
+								k -= I[nPP][idx(a[0], a[1], a[2])];
+							}
+							if (q[nPP]>0)
+							{
+								unsigned int a[3] = {q[0], q[1], q[2]};
+								--a[nPP];
+								k += I[nP][idx(a[0], a[1], a[2])];
+							}
+							W[n][i] = k/C[n][i];
+							part[2*t+1] += C[n][i]*V[n][i]*V[n][i];
+						}
+					}
+		});
+		double nu = 0, de = 0;
+		for (size_t t=0; t<part.size()/2; ++t)
+		{
+			nu += part[2*t];
+			de += part[2*t+1];
+		}
+		lambda = (de>0) ? nu/de : 0;
+		// V = W, normalized
+		double norm = 0;
+		for (int n=0; n<3; ++n)
+			for (size_t i=0; i<num; ++i)
+				norm = std::max(norm, std::fabs(W[n][i]));
+		if (norm==0)
+			break;
+		for (int n=0; n<3; ++n)
+			for (size_t i=0; i<num; ++i)
+				V[n][i] = W[n][i]/norm;
+	}
+	if (g_settings.GetVerboseLevel()>0)
+		std::cout << "Operator_Ext_Conformal: highest frequency of the cut cells " << sqrt(lambda)/(2*M_PI) << " Hz (" << iterations << " power iterations on "
+				  << N[0] << "x" << N[1] << "x" << N[2] << " nodes)" << std::endl;
+	return lambda;
 }
 
 bool Operator_Ext_Conformal::BuildExtension()
@@ -213,5 +363,6 @@ void Operator_Ext_Conformal::ShowStat(std::ostream &ostr) const
 {
 	Operator_Extension::ShowStat(ostr);
 	ostr << " Partial edges\t\t: " << m_numEdges[0] << "  (PEC: " << m_PEC.size() << ")" << std::endl;
+	ostr << " Timestep\t\t: " << m_dT0 << " s of the mesh, " << m_dTPower << " s of the cut cells (0: Rennings)" << std::endl;
 	ostr << " Partial faces\t\t: " << m_numEdges[1] << "  (at the minimum fraction " << m_AMin << ": " << m_numClamped << ")" << std::endl;
 }

@@ -39,6 +39,9 @@ class ContinuousStructure;
   Only circuit values change (before the timestep is computed, which sees them), so every engine
   runs it as is. An edge with less than OPENEMS_CONFORMAL_EMIN (0.02) free is PEC; a face with
   less than OPENEMS_CONFORMAL_AMIN (0.2) free keeps that fraction, which bounds the timestep.
+  The timestep is the one of the mesh or, if shorter, 0.85 (OPENEMS_CONFORMAL_DTSAFETY) of the
+  stability limit of the cut cells, found by power iteration over them (OPENEMS_CONFORMAL_DT=rennings:
+  the Rennings estimate of the changed circuit values instead, shorter).
   Cartesian meshes only.
   */
 class Operator_Ext_Conformal : public Operator_Extension
@@ -51,7 +54,7 @@ public:
 	//! Whether \a CSX has a conformal metal
 	static bool HasConformal(ContinuousStructure* CSX);
 
-	virtual bool BuildECExtension();
+	virtual bool BuildECExtension(double& dT);
 	virtual bool BuildExtension();
 
 	virtual std::string GetExtensionName() const {return std::string("Conformal Metal Extension");}
@@ -64,6 +67,9 @@ protected:
 	size_t m_numClamped = 0;           //!< faces with the minimum fraction
 	double m_EMin = 0.02, m_AMin = 0.2;
 	unsigned int m_Samples = 16;       //!< points along an edge, per direction of a face
+	double m_dT0 = 0, m_dTPower = 0;   //!< the timestep of the mesh, the one of the cut cells (power iteration)
+	//! the largest eigenvalue of the circuit's update on the edges in [lo, hi] (squared highest angular frequency)
+	double MaxEigenvalue(const unsigned int lo[3], const unsigned int hi[3]) const;
 };
 
 #endif // OPERATOR_EXT_CONFORMAL_H

@@ -1272,16 +1272,20 @@ int Operator::CalcECOperator( DebugFlags debugFlags )
 	if (Calc_EC()==0)
 		return -1;
 
-	for (Operator_Extension* ext : m_Op_exts)
-		if (!ext->BuildECExtension())
-			ext->SetActive(false);
+	// the timestep of the circuit values, then the extensions that change them (BuildECExtension())
+	auto calcTimestep = [this]() {
+		CalcTimestep();
+		for (Operator_Extension* ext : m_Op_exts)
+			if (!ext->BuildECExtension(dT))
+				ext->SetActive(false);
+	};
 
 	m_InvaildTimestep = false;
 	opt_dT = 0;
 	if (dT>0)
 	{
 		double save_dT = dT;
-		CalcTimestep();
+		calcTimestep();
 		opt_dT = dT;
 		if (dT<save_dT)
 		{
@@ -1292,7 +1296,7 @@ int Operator::CalcECOperator( DebugFlags debugFlags )
 		dT = save_dT;
 	}
 	else
-		CalcTimestep();
+		calcTimestep();
 
 	dT*=m_TimeStepFactor;
 
