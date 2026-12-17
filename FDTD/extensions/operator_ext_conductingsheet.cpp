@@ -21,8 +21,12 @@
 #include "cond_sheet_parameter.h"
 
 #include "CSPropConductingSheet.h"
+#include "FDTD/operator_cylinder.h"
 
+#include <algorithm>
+#include <map>
 #include <set>
+#include "tools/useful.h"
 
 using std::cerr;
 using std::endl;
@@ -55,15 +59,53 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 	ArrayLib::ArrayNIJK<float> Conductivity("Conductivity", numLines);
 	ArrayLib::ArrayNIJK<float> Thickness("Thickness", numLines);
 
-	CSPrimitives* cs_sheet = NULL;
+	// fallbacks to PEC, reported once each after the scan instead of once per edge
+	std::set<unsigned int> notPlanar;  // primitive IDs
+	std::set<unsigned int> zeroValue;  // property IDs
+
+	// Every edge starts deactivated; only edges inside a conducting sheet are set below. A node can only be inside a sheet if a sheet
+	// primitive is among the candidates of its (x,y) column, so columns without one are skipped, and in Cartesian meshes the z scan
+	// of a column is limited to the z extent of its sheet primitives (with a margin of two lines).
+	std::fill_n(&tanDir(0,0,0,0), (size_t)3*numLines[0]*numLines[1]*numLines[2], (int8_t)-1);
+	std::fill_n(&Conductivity(0,0,0,0), (size_t)3*numLines[0]*numLines[1]*numLines[2], 0.0f);
+	std::fill_n(&Thickness(0,0,0,0), (size_t)3*numLines[0]*numLines[1]*numLines[2], 0.0f);
+	const bool cartesian = (dynamic_cast<Operator_Cylinder*>(m_Op) == NULL);
+	// The z extent of each sheet primitive, found here and not on the threads: CSXCAD's bound box queries are not safe to run
+	// concurrently on one primitive
+	struct ZExtent { bool known; double zMin, zMax; };
+	std::map<CSPrimitives*, ZExtent> sheetZ;
+	for (CSProperties* prop : m_Op->GetGeometryCSX()->GetPropertyByType(CSProperties::CONDUCTINGSHEET))
+		for (CSPrimitives* prim : prop->GetAllPrimitives())
+		{
+			double pbox[6];
+			ZExtent z = {false, 0, 0};
+			if (prim->GetBoundBox(pbox) && (prim->GetBoundBoxCoordSystem() == CARTESIAN))
+				z = {true, std::min(pbox[4], pbox[5]), std::max(pbox[4], pbox[5])};
+			sheetZ[prim] = z;
+		}
+	std::vector<double> zLines(numLines[2]);
+	for (unsigned int k=0; k<numLines[2]; ++k)
+		zLines[k] = m_Op->GetDiscLine(2, k);
+
+	// The x lines on the build threads, as they get done (the lookups cost unevenly): each line keeps its sheet edges, its PEC
+	// fallbacks and its counts, joined below in line order, so the edges are in the order of the serial scan.
+	struct LineResult
+	{
+		std::vector<unsigned int> pos[3];
+		unsigned int nrPEC[3] = {0,0,0};
+		std::set<unsigned int> notPlanar, zeroValue;
+		bool failed = false;
+	};
+	std::vector<LineResult> lineRes(numLines[0]);
+	ParallelForEach(numLines[0], m_Op->GetBuildThreads(), [&](unsigned int, size_t x) {
+	LineResult& R = lineRes[x];
+	unsigned int pos[3] = {(unsigned int)x, 0, 0};
+	double coord[3];
 	double box[6];
 	int nP, nPP;
 	bool b_pos_on;
 	bool disable_pos;
-	// fallbacks to PEC, reported once each after the scan instead of once per edge
-	std::set<unsigned int> notPlanar;  // primitive IDs
-	std::set<unsigned int> zeroValue;  // property IDs
-	for (pos[0]=0; pos[0]<numLines[0]; ++pos[0])
+	CSPrimitives* cs_sheet = NULL;
 	{
 		for (pos[1]=0; pos[1]<numLines[1]; ++pos[1])
 		{
@@ -72,7 +114,40 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 				(CSProperties::PropertyType)(CSProperties::MATERIAL | CSProperties::METAL)
 			);
 
-			for (pos[2]=0; pos[2]<numLines[2]; ++pos[2])
+			bool anySheet = false;
+			bool zKnown = cartesian;
+			double zMin = 0, zMax = 0;
+			for (CSPrimitives* prim : vPrims)
+			{
+				if (dynamic_cast<CSPropConductingSheet*>(prim->GetProperty()) == NULL)
+					continue;
+				auto it = sheetZ.find(prim);
+				if ((it == sheetZ.end()) || !it->second.known)
+					zKnown = false;
+				else if (!anySheet)
+				{
+					zMin = it->second.zMin;
+					zMax = it->second.zMax;
+				}
+				else
+				{
+					zMin = std::min(zMin, it->second.zMin);
+					zMax = std::max(zMax, it->second.zMax);
+				}
+				anySheet = true;
+			}
+			if (!anySheet)
+				continue;
+			unsigned int zStart = 0, zStop = numLines[2]-1;
+			if (zKnown)
+			{
+				long lo = (long)(std::lower_bound(zLines.begin(), zLines.end(), zMin) - zLines.begin()) - 2;
+				long hi = (long)(std::upper_bound(zLines.begin(), zLines.end(), zMax) - zLines.begin()) + 1;
+				zStart = (unsigned int)std::max(0L, lo);
+				zStop = (unsigned int)std::min((long)numLines[2]-1, hi);
+			}
+
+			for (pos[2]=zStart; pos[2]<=zStop; ++pos[2])
 			{
 				b_pos_on = false;
 				disable_pos = false;
@@ -103,13 +178,16 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 					if (cs_prop)
 					{
 						if (cs_sheet==NULL)
-							return false; //sanity check, this should never happen
+						{
+							R.failed = true; //sanity check, this should never happen
+							return;
+						}
 						if (cs_sheet->GetDimension()!=2)
 						{
-							notPlanar.insert(cs_sheet->GetID());
+							R.notPlanar.insert(cs_sheet->GetID());
 							m_Op->SetVV(n,pos[0],pos[1],pos[2], 0 );
 							m_Op->SetVI(n,pos[0],pos[1],pos[2], 0 );
-							++m_Op->m_Nr_PEC[n];
+							++R.nrPEC[n];
 							continue;
 						}
 						cs_sheet->SetPrimitiveUsed(true);
@@ -118,7 +196,7 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 						{
 							m_Op->SetVV(n,pos[0],pos[1],pos[2], 0 );
 							m_Op->SetVI(n,pos[0],pos[1],pos[2], 0 );
-							++m_Op->m_Nr_PEC[n];
+							++R.nrPEC[n];
 							continue;
 						}
 
@@ -127,10 +205,10 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 
 						if ((Conductivity(n, pos[0], pos[1], pos[2])<=0) || (Thickness(n, pos[0], pos[1], pos[2])<=0))
 						{
-							zeroValue.insert(cs_prop->GetID());
+							R.zeroValue.insert(cs_prop->GetID());
 							m_Op->SetVV(n,pos[0],pos[1],pos[2], 0 );
 							m_Op->SetVI(n,pos[0],pos[1],pos[2], 0 );
-							++m_Op->m_Nr_PEC[n];
+							++R.nrPEC[n];
 							continue;
 						}
 
@@ -145,10 +223,23 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 				if (b_pos_on)
 				{
 					for (int n=0; n<3; ++n)
-						v_pos[n].push_back(pos[n]);
+						R.pos[n].push_back(pos[n]);
 				}
 			}
 		}
+	}
+	});
+	for (LineResult& R : lineRes)
+	{
+		if (R.failed)
+			return false;
+		for (int n=0; n<3; ++n)
+		{
+			v_pos[n].insert(v_pos[n].end(), R.pos[n].begin(), R.pos[n].end());
+			m_Op->m_Nr_PEC[n] += R.nrPEC[n];
+		}
+		notPlanar.insert(R.notPlanar.begin(), R.notPlanar.end());
+		zeroValue.insert(R.zeroValue.begin(), R.zeroValue.end());
 	}
 
 	for (unsigned int id : notPlanar)
