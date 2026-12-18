@@ -78,6 +78,9 @@ to what a user notices, in a few lines; the details belong in the commit.
 - The progress line shows timesteps per second (`TS/s`) instead of seconds
   per timestep.
 - The NF2FF far-field calculation is much faster.
+- Setting up conducting and conformal sheets is multi-threaded and scans only
+  the sheets' own cells: on a 100 M-cell model, operator setup goes from about
+  25 min to a few minutes.
 
 ### Fixed
 

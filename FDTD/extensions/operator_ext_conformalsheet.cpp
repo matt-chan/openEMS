@@ -1036,44 +1036,97 @@ double Operator_Ext_ConformalSheet::MaxEigenvalue() const
 		V[i] = (Cinv[i]>0) ? uni(rng) : 0;
 	double lambda = 0, last = 0;
 	const int iterations = (int)EnvDouble("OPENEMS_CONFORMAL_ITER", 1000);
+	// The iteration on the build threads with the serial loop's arithmetic: the face currents and the edge voltages are
+	// independent per element; the sums num and den are added up in element order after each pass, and each edge gathers
+	// its K^T terms in the order the serial scatter over the faces added them (cols, by face, then by position in its row).
+	// the rows packed (index and sign in arrays of their own, as the iteration reads them)
+	std::vector<size_t> rowStart(nF+1, 0);
+	for (size_t f=0; f<nF; ++f)
+		rowStart[f+1] = rowStart[f] + rows[f].size();
+	std::vector<uint32_t> rowIdx(rowStart[nF]);
+	std::vector<int8_t> rowSgn(rowStart[nF]);
+	for (size_t f=0; f<nF; ++f)
+		for (size_t j=0; j<rows[f].size(); ++j)
+		{
+			rowIdx[rowStart[f]+j] = (uint32_t)rows[f][j].first;
+			rowSgn[rowStart[f]+j] = rows[f][j].second;
+		}
+	std::vector<size_t> colStart(nE+1, 0);
+	for (size_t f=0; f<nF; ++f)
+		for (const auto& e : rows[f])
+			++colStart[e.first+1];
+	for (size_t i=0; i<nE; ++i)
+		colStart[i+1] += colStart[i];
+	std::vector<uint32_t> colIdx(colStart[nE]);
+	std::vector<int8_t> colSgn(colStart[nE]);
+	{
+		std::vector<size_t> fill(colStart.begin(), colStart.end()-1);
+		for (size_t f=0; f<nF; ++f)
+			for (const auto& e : rows[f])
+			{
+				colIdx[fill[e.first]] = (uint32_t)f;
+				colSgn[fill[e.first]++] = e.second;
+			}
+	}
+	rows.clear();
+	rows.shrink_to_fit();
+	std::vector<double> numc(nF), denc(nE);
+	std::vector<double> mxT(op->GetBuildThreads()+1);
 	int it;
 	for (it=0; it<iterations; ++it)
 	{
+		op->ParallelFor(nF, [&](unsigned int, size_t b, size_t e) {
+			for (size_t f=b; f<e; ++f)
+			{
+				if (Linv[f]==0)
+				{
+					I[f] = 0;
+					numc[f] = 0;
+					continue;
+				}
+				double k = 0;
+				for (size_t j=rowStart[f]; j<rowStart[f+1]; ++j)
+					k += rowSgn[j]*V[rowIdx[j]];
+				I[f] = Linv[f]*k;
+				numc[f] = k*k*Linv[f];
+			}
+		});
 		double num = 0, den = 0, mx = 0;
 		for (size_t f=0; f<nF; ++f)
-		{
-			if (Linv[f]==0)
+			if (Linv[f]!=0)
+				num += numc[f];
+		std::fill(mxT.begin(), mxT.end(), 0.0);
+		op->ParallelFor(nE, [&](unsigned int t, size_t b, size_t e) {
+			double m = 0;
+			for (size_t i=b; i<e; ++i)
 			{
-				I[f] = 0;
-				continue;
+				if (Cinv[i]==0)
+				{
+					W[i] = 0;
+					continue;
+				}
+				double w = 0;
+				for (size_t c=colStart[i]; c<colStart[i+1]; ++c)
+					if (I[colIdx[c]]!=0)
+						w += colSgn[c]*I[colIdx[c]];
+				denc[i] = V[i]*V[i]/Cinv[i];
+				W[i] = w*Cinv[i];
+				m = std::max(m, std::fabs(W[i]));
 			}
-			double k = 0;
-			for (const auto& e : rows[f])
-				k += e.second*V[e.first];
-			I[f] = Linv[f]*k;
-			num += k*k*Linv[f];
-		}
-		std::fill(W.begin(), W.end(), 0.0);
-		for (size_t f=0; f<nF; ++f)
-			if (I[f]!=0)
-				for (const auto& e : rows[f])
-					W[e.first] += e.second*I[f];
+			mxT[t] = m;
+		});
 		for (size_t i=0; i<nE; ++i)
-		{
-			if (Cinv[i]==0)
-			{
-				W[i] = 0;
-				continue;
-			}
-			den += V[i]*V[i]/Cinv[i];
-			W[i] *= Cinv[i];
-			mx = std::max(mx, std::fabs(W[i]));
-		}
+			if (Cinv[i]!=0)
+				den += denc[i];
+		for (double m : mxT)
+			mx = std::max(mx, m);
 		lambda = (den>0) ? num/den : 0;
 		if (mx==0)
 			break;
-		for (size_t i=0; i<nE; ++i)
-			V[i] = W[i]/mx;
+		op->ParallelFor(nE, [&](unsigned int, size_t b, size_t e) {
+			for (size_t i=b; i<e; ++i)
+				V[i] = W[i]/mx;
+		});
 		if (it%20==19)
 		{
 			if ((it>=99) && (std::fabs(lambda-last)<=1e-5*lambda))

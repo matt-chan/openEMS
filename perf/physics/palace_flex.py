@@ -297,6 +297,7 @@ def main():
     ap.add_argument('--snap', type=float, default=0.0, help='faces within this of each other made to meet, mm (0: off)')
     ap.add_argument('--gapfac', type=float, default=1.0, help='element size at a gap, in gap widths')
     ap.add_argument('--grow', type=float, default=0.4, help='element size growth per mm away from a feature')
+    ap.add_argument('--copper', action='store_true', help="the conducting sheets as copper (openEMS's sigma and thickness), not PEC")
     ap.add_argument('--rsphere', type=float, default=180.0)
     ap.add_argument('--order', type=int, default=2)
     ap.add_argument('--amr', type=int, default=0, help='adaptive refinement passes')
@@ -387,7 +388,7 @@ def main():
             elif kind == 'CSPropLumpedElement':
                 info.update(kind='lumped', R=p.GetResistance(), L=p.GetInductance(), C=p.GetCapacity(), dir=p.GetDirection())
             elif kind == 'CSPropConductingSheet':
-                info['kind'] = 'sheet'
+                info.update(kind='sheet', cond=(p.GetConductivity(), p.GetThickness()))
             else:
                 print('skipped', kind, name, t)
                 continue
@@ -429,6 +430,7 @@ def main():
                 info['kind'] = 'sheet'
             ents.append((dim, tag, info))
 
+    band_cond = next((i.get('cond') for (_, _, i) in ents if i['name'] == 'cu_conf'), None)
     # the band: a ruled surface between its two helical edges (flex_sheet.sheet_band's parametrization)
     R, L, n, w, zs = fw['r'], fw['length'], fw['turns'], fw['w'], fw['zs']
     y0 = fw.get('yc', 0.0)
@@ -445,7 +447,7 @@ def main():
     wires = [occ.addWire([c]) for c in curves]
     band = occ.addThruSections(wires, makeSolid=False, makeRuled=True)
     for (dd, tg) in band:
-        ents.append((dd, tg, dict(kind='sheet', name='band', prio=15)))
+        ents.append((dd, tg, dict(kind='sheet', name='band', prio=15, cond=band_cond)))
     # air out to the sphere
     ctr = (0.0, 0.0, -15.0)
     sph = occ.addSphere(*ctr, a.rsphere)
@@ -485,18 +487,21 @@ def main():
     if a.sliver > 0:
         keep, owner, faces_of, metal_faces = clean(gmsh, occ, keep, owner, faces_of, a.sliver)
     # surfaces that remain: classify
-    sheet, port, lumped = [], [], {}
+    sheet, port, lumped, copper = [], [], {}, {}
     for pc, info in owner.items():
         if pc[0] != 2:
             continue
-        if info['kind'] == 'sheet':
+        if info['kind'] == 'sheet' and a.copper and info.get('cond'):
+            copper.setdefault(info['cond'], []).append(pc[1])
+        elif info['kind'] == 'sheet':
             sheet.append(pc[1])
         elif info['kind'] == 'port':
             port.append(pc[1])
         elif info['kind'] == 'lumped':
             lumped.setdefault(info['name'], (info, []))[1].append(pc[1])
     # faces bounding the kept volumes that belonged to metal
-    pec = sorted(set(metal_faces) | set(sheet))
+    cu_faces = set(f for fs in copper.values() for f in fs)
+    pec = sorted((set(metal_faces) | set(sheet)) - cu_faces)
     outer = [f for (d, f) in gmsh.model.getBoundary([v for v in keep if owner[v]['name'] == 'air_out'], oriented=False)
              if f not in metal_faces]
     # the sphere's own surface: the faces of air_out with one volume only that lie on r = rsphere
@@ -521,6 +526,11 @@ def main():
         domains.append(dict(Attributes=[attr], Permittivity=eps, LossTan=tand))
         attr += 1
     gmsh.model.addPhysicalGroup(2, pec, 100)
+    conductivity = []
+    for j, ((sig, th), tags) in enumerate(sorted(copper.items())):
+        gmsh.model.addPhysicalGroup(2, tags, 110 + j)
+        conductivity.append({'Attributes': [110 + j], 'Conductivity': sig, 'Thickness': th * 1e3})
+        print(f'copper: {len(tags)} faces, sigma {sig:g} S/m, {th * 1e6:g} um, attribute {110 + j}')
     gmsh.model.addPhysicalGroup(2, sphere_faces, 101)
     ports = []
     k = 102
@@ -640,7 +650,8 @@ def main():
         'Problem': {'Type': 'Driven', 'Verbose': 2, 'Output': os.path.join(a.out, 'postpro')},
         'Model': {'Mesh': msh, 'L0': 1e-3, 'Refinement': ({'MaxIts': a.amr, 'Tol': 1e-3, 'UpdateFraction': 0.3} if a.amr else {})},
         'Domains': {'Materials': domains},
-        'Boundaries': {'PEC': {'Attributes': [100]}, 'Absorbing': {'Attributes': [101], 'Order': 2}, 'LumpedPort': ports},
+        'Boundaries': {'PEC': {'Attributes': [100]}, 'Absorbing': {'Attributes': [101], 'Order': 2}, 'LumpedPort': ports,
+                       **({'Conductivity': conductivity} if conductivity else {})},
         'Solver': {'Order': a.order, 'Device': 'CPU',
                    'Driven': {'Samples': [{'Type': 'Linear', 'MinFreq': a.fmin, 'MaxFreq': a.fmax, 'FreqStep': a.fstep}],
                               'AdaptiveTol': 1e-4, 'Save': []},
