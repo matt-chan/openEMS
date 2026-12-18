@@ -123,6 +123,7 @@ public:
 	void SetSubGrid(Engine* sub, Engine_SubGridCoupling* coupling);
 	//! The engine of the sub-grid, NULL without one; this engine steps it right after itself in every half step (the threads of Engine_ThreadPool, or Engine_GPU)
 	Engine* GetSubGridEngine() const {return m_SubGrid;}
+	Engine_SubGridCoupling* GetSubGridCoupling() const {return m_SubGridCoupling;}
 	//! Couple this grid and its sub-grid, once both did their voltage half step
 	void SyncSubGridVoltages();
 	//! Couple this grid and its sub-grid, once both did their current half step

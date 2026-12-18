@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "engine_threadpool.h"
+#include "engine_subgrid.h"
 #include "engine.h"
 #include "extensions/engine_extension.h"
 #include "tools/denormal.h"
@@ -287,15 +288,29 @@ void Engine_ThreadPool::SyncSubGrids(unsigned int threadID, bool voltages)
 	if (m_Grids.size()<2)
 		return;
 	m_IterateBarrier->wait();   // all grids done
-	if (threadID==0)
-		for (size_t g=m_Grids.size()-1; g-->0; )
+	for (size_t g=m_Grids.size()-1; g-->0; )
+	{
+		Engine_SubGridCoupling* c = m_Grids[g]->GetSubGridCoupling();
+		const unsigned int phases = (voltages && c) ? c->NumVoltagePhases() : 0;
+		if (phases)
+		{
+			// the threads share each phase
+			for (unsigned int p=0; p<phases; ++p)
+			{
+				c->SyncVoltagesPhase(p, threadID, m_numThreads);
+				m_IterateBarrier->wait();
+			}
+			continue;
+		}
+		if (threadID==0)
 		{
 			if (voltages)
 				m_Grids[g]->SyncSubGridVoltages();
 			else
 				m_Grids[g]->SyncSubGridCurrents();
 		}
-	m_IterateBarrier->wait();   // coupling done
+		m_IterateBarrier->wait();   // coupling done
+	}
 }
 
 // ----------------------------------------------------------------------------

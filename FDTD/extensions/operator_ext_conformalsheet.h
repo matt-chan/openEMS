@@ -61,6 +61,10 @@ class Operator_Ext_ConformalSheet : public Operator_Extension
 public:
 	//! Takes the triangles of the conformal sheets of the CSX of \a op out of it
 	Operator_Ext_ConformalSheet(Operator* op, double freq);
+	Operator_Ext_ConformalSheet(Operator* op, const Operator_Ext_ConformalSheet* other);
+	//! The same sheets on the mesh of \a op (a sub-grid's)
+	//! The same sheets on another operator (a refined box): the triangles are copied, the constructor took the primitives out of the CSX
+	virtual Operator_Extension* Clone(Operator* op) {return new Operator_Ext_ConformalSheet(op, this);}
 
 	//! Whether \a prop is a conformal sheet
 	static bool IsConformalSheet(CSProperties* prop);
@@ -90,6 +94,7 @@ public:
 	};
 
 protected:
+	double m_Freq;   //!< the frequency of the surface resistance
 	//! Rs: the surface resistance of its sheet at the frequency; plane: the axis of the mesh plane it lies on (line: which), -1 in general position
 	struct Tri {double p[3][3]; double nrm[3]; double bb[6]; double Rs; int plane; unsigned int line;};
 	std::vector<Tri> m_Tri;
@@ -102,19 +107,21 @@ protected:
 	std::unordered_map<uint64_t, double> m_PartEdges;   //!< edges partly on a sheet (in its plane): their free part
 	std::unordered_map<uint64_t, uint32_t> m_PartTri;
 	std::unordered_map<uint64_t, double> m_PartFaces;   //!< faces partly on a sheet (in its plane): their free area
+	std::unordered_map<uint64_t, double> m_EdgeK, m_FaceK;   //!< near a sheet's border: C (an edge), L (a face) times this, from the field at the border
 	std::unordered_map<uint64_t, double> m_EdgeLoss;   //!< faces with an edge on a sheet: the sheet's resistance in their loop
 	struct Split {uint8_t inA[4]; double area[2]; double Rloss;};   //!< inA per corner: in part A; Rloss: the sheet's resistance in the loop of each part   //!< a face: its corners (p, p+nP, p+nPP, p+nP+nPP) in part A, the area fractions of A and B
 	std::unordered_map<uint64_t, Split> m_SplitFaces;
 
 	std::vector<Unknown> m_Volt, m_Curr;   //!< the unknowns of the engine extension
 	unsigned int m_numGhost[2] = {0, 0};
-	size_t m_numClamped = 0, m_numPECParts = 0, m_numMulti = 0, m_numSnapped = 0, m_numMoved = 0;
+	size_t m_numClamped = 0, m_numPECParts = 0, m_numMulti = 0, m_numSnapped = 0, m_numMoved = 0, m_numBorder = 0;
 	double m_EMin = 0.02, m_AMin = 0.2;
 	double m_dT0 = 0, m_dTPower = 0;
 
 	uint64_t Key(int n, const unsigned int pos[3]) const;
 	void FromKey(uint64_t key, int& n, unsigned int pos[3]) const;
 	bool FindCuts();
+	void BorderFactors(const std::vector<double>* L);
 	void BuildUnknowns();
 	double MaxEigenvalue() const;
 };

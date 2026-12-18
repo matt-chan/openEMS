@@ -48,6 +48,8 @@ class Operator_Ext_Conformal : public Operator_Extension
 {
 public:
 	Operator_Ext_Conformal(Operator* op);
+	//! The same metal on the mesh of \a op (a sub-grid's)
+	virtual Operator_Extension* Clone(Operator* op) {return new Operator_Ext_Conformal(op);}
 
 	//! Whether \a prop is a metal this extension treats (Conformal attribute or OPENEMS_CONFORMAL)
 	static bool IsConformal(CSProperties* prop);

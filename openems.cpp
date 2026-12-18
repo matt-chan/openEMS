@@ -26,6 +26,7 @@
 #include "tools/denormal.h"
 #include "FDTD/operator_cylinder.h"
 #include "FDTD/operator_cylindermultigrid.h"
+#include "FDTD/operator_subgrid.h"
 #include "FDTD/engine_sse.h"
 #include "FDTD/extensions/operator_ext_excitation.h"
 #include "FDTD/extensions/operator_ext_tfsf.h"
@@ -562,8 +563,11 @@ static Engine_Interface_FDTD* NewEngineInterface(Operator* op)
 	}
 }
 
-Engine_Interface_FDTD* openEMS::NewEngineInterface(int multigridlevel)
+Engine_Interface_FDTD* openEMS::NewEngineInterface(int multigridlevel, const double* start, const double* stop)
 {
+	Operator_SubGrid* op_sub = dynamic_cast<Operator_SubGrid*>(FDTD_Op);
+	if (op_sub && start && stop && op_sub->InsideBox(start, stop))
+		return ::NewEngineInterface(op_sub->GetFineOperator());
 	Operator_CylinderMultiGrid* op_cyl_mg = dynamic_cast<Operator_CylinderMultiGrid*>(FDTD_Op);
 	while (op_cyl_mg && multigridlevel>0)
 	{
@@ -642,21 +646,21 @@ bool openEMS::SetupProcessing()
 						start[n] = box->GetCoord(2*n);
 						stop[n]  = box->GetCoord(2*n+1);
 					}
-					ProcessVoltage* procVolt = new ProcessVoltage(NewEngineInterface());
+					ProcessVoltage* procVolt = new ProcessVoltage(NewEngineInterface(0, start, stop));
 					proc=procVolt;
 				}
 				else if (pb->GetProbeType()==1)
 				{
-					ProcessCurrent* procCurr = new ProcessCurrent(NewEngineInterface());
+					ProcessCurrent* procCurr = new ProcessCurrent(NewEngineInterface(0, start, stop));
 					proc=procCurr;
 				}
 				else if (pb->GetProbeType()==2)
-					proc = new ProcessFieldProbe(NewEngineInterface(),0);
+					proc = new ProcessFieldProbe(NewEngineInterface(0, start, stop),0);
 				else if (pb->GetProbeType()==3)
-					proc = new ProcessFieldProbe(NewEngineInterface(),1);
+					proc = new ProcessFieldProbe(NewEngineInterface(0, start, stop),1);
 				else if ((pb->GetProbeType()==10) || (pb->GetProbeType()==11))
 				{
-					ProcessModeMatch* pmm = new ProcessModeMatch(NewEngineInterface());
+					ProcessModeMatch* pmm = new ProcessModeMatch(NewEngineInterface(0, start, stop));
 					pmm->SetFieldType(pb->GetProbeType()-10);
 
 					if (!pb->GetModeFile().empty())
@@ -744,12 +748,12 @@ bool openEMS::SetupProcessing()
 				if (db)
 				{
 					if ((db->GetDumpType()>=0) && (db->GetDumpType()<=5))
-						ProcField = new ProcessFieldsTD(NewEngineInterface(db->GetMultiGridLevel()));
+						ProcField = new ProcessFieldsTD(NewEngineInterface(db->GetMultiGridLevel(), start, stop));
 					else if ((db->GetDumpType()>=10) && (db->GetDumpType()<=15))
-						ProcField = new ProcessFieldsFD(NewEngineInterface(db->GetMultiGridLevel()));
+						ProcField = new ProcessFieldsFD(NewEngineInterface(db->GetMultiGridLevel(), start, stop));
 					else if ( ((db->GetDumpType()>=20) && (db->GetDumpType()<=22)) || (db->GetDumpType()==29) )
 					{
-						ProcessFieldsSAR* procSAR = new ProcessFieldsSAR(NewEngineInterface(db->GetMultiGridLevel()));
+						ProcessFieldsSAR* procSAR = new ProcessFieldsSAR(NewEngineInterface(db->GetMultiGridLevel(), start, stop));
 						ProcField = procSAR;
 						string method = db->GetAttributeValue("SAR_Method");
 						if (!method.empty())
@@ -937,8 +941,19 @@ bool openEMS::SetupOperator()
 	}
 	else
 	{
-		cout << "Create FDTD operator (" << name << ")" << endl;
-		FDTD_Op = Operator::New(m_engine_numThreads);
+		// a refined box (OPENEMS_SUBGRID=x0,x1,y0,y1,z0,z1,r[,coarsen] in drawing units), see Operator_SubGrid
+		const char* sub = getenv("OPENEMS_SUBGRID");
+		std::vector<double> sg = sub ? SplitString2Double(sub, ',') : std::vector<double>();
+		if ((sg.size()==7) || (sg.size()==8))   // an 8th value 1: the mesh is the fine one, coarsened outside the box
+		{
+			cout << "Create FDTD operator with a refined box (" << name << ")" << endl;
+			FDTD_Op = Operator_SubGrid::New(sg.data(), (unsigned int)sg[6], (sg.size()==8) && (sg[7]!=0), m_engine_numThreads);
+		}
+		else
+		{
+			cout << "Create FDTD operator (" << name << ")" << endl;
+			FDTD_Op = Operator::New(m_engine_numThreads);
+		}
 	}
 	FDTD_Op->SetEngineType(type);
 	if (gpu)

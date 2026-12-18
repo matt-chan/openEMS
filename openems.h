@@ -128,7 +128,8 @@ public:
 	//! Get the geometry, which stays owned by this class. \sa SetCSX
 	ContinuousStructure* GetCSX() const;
 
-	Engine_Interface_FDTD* NewEngineInterface(int multigridlevel = 0);
+	//! The engine interface of the multi-grid level \a multigridlevel; of a refined box if the box \a start - \a stop (drawing units) is inside it
+	Engine_Interface_FDTD* NewEngineInterface(int multigridlevel = 0, const double* start = NULL, const double* stop = NULL);
 
 	void SetVerboseLevel(int level);
 

@@ -63,6 +63,8 @@ set(SOURCES
   ${CMAKE_CURRENT_SOURCE_DIR}/excitation.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/operator_cylindermultigrid.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/engine_subgrid.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/engine_subgrid_box.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/operator_subgrid.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/engine_interface_fdtd.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/engine_interface_sse_fdtd.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/engine_interface_gpu_fdtd.cpp

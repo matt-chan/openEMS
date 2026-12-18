@@ -92,7 +92,7 @@ def resonance(f, z):
     return None, None
 
 
-def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False, tilt=0.0):
+def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False, tilt=0.0, tiltx=0.0, sub=0):
     from CSXCAD import ContinuousStructure
     from openEMS import openEMS
     from common import run_logged, energy_check
@@ -112,8 +112,11 @@ def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False, tilt=0.0):
         for z0, z1 in ((G / 2, HL), (-HL, -G / 2)):
             q = cs.AddPolyhedron(priority=10)
             ct, st = np.cos(np.radians(tilt)), np.sin(np.radians(tilt))   # turned about z by tilt: off the mesh planes
+            cx, sx = np.cos(np.radians(tiltx)), np.sin(np.radians(tiltx))   # then turned about x: no axis in its plane
+            zf = G / 2 if z0 > 0 else -G / 2   # each arm turned about its feed point: one straight line through the gap
             for x, z in ((-strip / 2, z0), (strip / 2, z0), (strip / 2, z1), (-strip / 2, z1)):
-                q.AddVertex(x * ct, x * st, z)
+                xx, yy = x * ct, x * st
+                q.AddVertex(xx, yy * cx - (z - zf) * sx, zf + yy * sx + (z - zf) * cx)
             q.AddFace([0, 1, 2])
             q.AddFace([0, 2, 3])
     elif strip:   # a flat strip of width W in the plane y = 0 (a mesh line); equivalent to a wire of radius W/4
@@ -124,12 +127,25 @@ def run_fdtd(h, conformal, engine, endcrit, strip=0.0, sheet=False, tilt=0.0):
         metal.AddCylinder([0, 0, -HL], [0, 0, -G / 2], A, priority=10)
     port = FDTD.AddLumpedPort(1, 50, [0, 0, -G / 2], [0, 0, G / 2], 'z', 1.0, priority=20)
     far = 150.0
-    fine = A + 1.0
+    fine = A + 1.0 + (float(os.environ.get("DIPOLE_BOXM", 0)) if sub else 0)   # DIPOLE_BOXM: a wider refined box, mm
+    if abs(1 / h - round(1 / h)) < 1e-4:
+        h = 1.0 / round(1 / h)   # 0.1666667 is 1/6: no line 1e-7 mm from the gap's
+    hm = h * sub if sub else h   # with a refined box: the coarse step, the box at h
+    box = []
     for ax in 'xy':
-        lines = list(np.arange(-np.ceil(fine / h), np.ceil(fine / h) + 1) * h) + [-far, far]
+        ext = fine + (HL * abs(np.sin(np.radians(tiltx))) if ax == 'y' else 0)
+        n = np.ceil(ext / hm)
+        lines = list(np.arange(-n, n + 1) * hm) + [-far, far]
         mesh.AddLine(ax, lines)
-    zl = list(np.arange(-np.ceil((HL + 1) / h), np.ceil((HL + 1) / h) + 1) * h) + [-G / 2, G / 2, -HL - far, HL + far]
+        box += [-n * hm, n * hm]
+    n = np.ceil((HL + 1) / hm)
+    zl = list(np.arange(-n, n + 1) * hm) + [-G / 2, G / 2, -HL - far, HL + far]
     mesh.AddLine('z', zl)
+    box += [-n * hm, n * hm]
+    if sub:
+        os.environ['OPENEMS_SUBGRID'] = ','.join(f'{v:.6g}' for v in box + [sub])
+    else:
+        os.environ.pop('OPENEMS_SUBGRID', None)
     mesh.SmoothMeshLines('all', 8.0, 1.3)
     sim = tempfile.mkdtemp(prefix=f'dipole_{h}_{"conf" if conformal else "stair"}_')
     t0 = time.time()
@@ -151,6 +167,8 @@ def main():
     ap.add_argument('--mom-only', action='store_true')
     ap.add_argument('--sheet', action='store_true', help='the strip as a conformal sheet')
     ap.add_argument('--tilt', type=float, default=0.0, help='the sheet strip turned about z by this angle (deg)')
+    ap.add_argument('--tiltx', type=float, default=0.0, help='then turned about x by this angle (deg): no mesh axis in its plane')
+    ap.add_argument('--sub', type=int, default=0, help='a box around the dipole refined this many times (odd): the mesh outside it at sub*h')
     ap.add_argument('--strip', type=float, default=0.0, help='a flat strip of this width (mm) in place of the wire')
     ap.add_argument('--out')
     a = ap.parse_args()
@@ -176,13 +194,13 @@ def main():
               f"resonance {resonance(F, z2)[0]/1e6:.2f} MHz")
         return
 
-    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit, a.strip, a.sheet, a.tilt)
+    z, info = run_fdtd(a.h, a.conformal, a.engine, a.endcrit, a.strip, a.sheet, a.tilt, a.tiltx, a.sub)
     f1, r1 = resonance(F, z)
     err = float(np.max(np.abs(z - zr) / np.abs(zr)))
-    res = dict(test='dipole', strip=a.strip, h=a.h, conformal=a.conformal, engine=a.engine, f_res=f1, r_res=r1, f_res_mom=fr, r_res_mom=rr,
+    res = dict(test='dipole', strip=a.strip, sheet=a.sheet, tilt=a.tilt, tiltx=a.tiltx, h=a.h, conformal=a.conformal, engine=a.engine, f_res=f1, r_res=r1, f_res_mom=fr, r_res_mom=rr,
                err_f_res=(f1 - fr) / fr if f1 else None, max_rel_err_z=err, **info,
                f=F.tolist(), z_re=np.real(z).tolist(), z_im=np.imag(z).tolist())
-    print(f"dipole{' strip ' + str(a.strip) if a.strip else ''}{' sheet' if a.sheet else ''}{' tilt ' + str(a.tilt) if a.tilt else ''} h={a.h} {'conformal' if a.conformal else 'staircase'}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
+    print(f"dipole{' strip ' + str(a.strip) if a.strip else ''}{' sheet' if a.sheet else ''}{' tilt ' + str(a.tilt) if a.tilt else ''}{' tiltx ' + str(a.tiltx) if a.tiltx else ''}{' sub ' + str(a.sub) if a.sub else ''} h={a.h} {'conformal' if a.conformal else ('' if a.sheet else 'staircase')}: f_res {f1/1e6 if f1 else float('nan'):.2f} MHz "
           f"(MoM {fr/1e6:.2f}, err {res['err_f_res'] if f1 else float('nan'):+.2e}), R {r1 if r1 else float('nan'):.2f} (MoM {rr:.2f}), "
           f"max |dZ|/|Z| {err:.2e}; energy -{info['stability']['decay_db']:.1f} dB{' UNSTABLE' if info['stability']['unstable'] else ''}; {info['cells']/1e6:.2f} Mcells, {info['steps']} steps, dt {info['dt']:.3e}, {info['wall_s']:.0f} s")
     if a.out:

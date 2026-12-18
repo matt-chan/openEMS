@@ -52,6 +52,11 @@ public:
 	virtual void SyncVoltages() = 0;
 	virtual void SyncCurrents() = 0;
 	virtual void Interpolate() = 0;
+
+	//! A coupling may split SyncVoltages() into phases the threads share, a barrier after each (Engine_ThreadPool::SyncSubGrids()); 0: SyncVoltages() on one thread
+	virtual unsigned int NumVoltagePhases() const {return 0;}
+	//! Phase \a phase of SyncVoltages(), the part \a part of \a numParts
+	virtual void SyncVoltagesPhase(unsigned int phase, unsigned int part, unsigned int numParts) {(void)phase; (void)part; (void)numParts;}
 };
 
 //! On the basic field layout (Engine)

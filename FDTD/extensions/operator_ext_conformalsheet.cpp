@@ -30,6 +30,9 @@
 #include <string>
 #include <algorithm>
 #include <set>
+#include <array>
+#include <map>
+#include <tuple>
 #include <random>
 
 static double EnvDouble(const char* name, double def)
@@ -55,6 +58,7 @@ bool Operator_Ext_ConformalSheet::HasConformalSheet(ContinuousStructure* CSX)
 
 Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op, double freq) : Operator_Extension(op)
 {
+	m_Freq = freq;
 	m_EMin = EnvDouble("OPENEMS_CONFORMAL_EMIN", m_EMin);
 	m_AMin = EnvDouble("OPENEMS_CONFORMAL_AMIN", m_AMin);
 	ContinuousStructure* CSX = op->CSX;
@@ -130,6 +134,14 @@ Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op, double fr
 	// no other part of openEMS sees them (an open polyhedron is not a volume)
 	for (CSPrimitives* prim : taken)
 		CSX->DeletePrimitive(prim);
+}
+
+Operator_Ext_ConformalSheet::Operator_Ext_ConformalSheet(Operator* op, const Operator_Ext_ConformalSheet* other) : Operator_Extension(op)
+{
+	m_Freq = other->m_Freq;
+	m_EMin = other->m_EMin;
+	m_AMin = other->m_AMin;
+	m_Tri = other->m_Tri;
 }
 
 uint64_t Operator_Ext_ConformalSheet::Key(int n, const unsigned int pos[3]) const
@@ -680,7 +692,344 @@ bool Operator_Ext_ConformalSheet::FindCuts()
 			}
 		}
 	}
-	return !m_CutEdges.empty() || !m_PECEdges.empty() || !m_PartEdges.empty();
+	if (EnvDouble("OPENEMS_SHEET_BORDER", 3)>0)
+		BorderFactors(L);
+	return !m_CutEdges.empty() || !m_PECEdges.empty() || !m_PartEdges.empty() || !m_EdgeK.empty() || !m_FaceK.empty();
+}
+
+/* The field at a sheet's free border, for the edges and faces near it. Next to the border of a thin
+   conductor the field is that of a half-plane, singular as 1/sqrt(r): in the plane across the border,
+   with u outward along the sheet and v along its normal, phi = Re sqrt(u+iv) (zero on the sheet) and the
+   magnetic potential psi = Im sqrt(u+iv) (H normal to the sheet zero on it). The update of an edge
+   takes its field as uniform; with this field its C is right times
+       K = len^2 * int E.t^2 dV / (V^2 * Vol),   V = int E.t dl along it,
+   over its cell (the edge and the dual face around it), the energy kept: Classen et al., Enhanced FDTD
+   edge correction (2010), for any position of the border in the cell. A face's L likewise, with H
+   along its dual edge. For the edges and faces within a cell and a half of a border on a mesh plane,
+   each by the border nearest; the border's own direction, its field regular, is left alone. */
+static void HalfPlaneField(double u, double v, double& Eu, double& Ev, double& Hu, double& Hv)
+{
+	// sqrt with the cut along the sheet (u<0, v=0): arg in (-pi, pi]
+	const double r = std::sqrt(u*u+v*v);
+	if (r<=0)
+	{
+		Eu = Ev = Hu = Hv = 0;
+		return;
+	}
+	const double th = std::atan2(v, u), sr = std::sqrt(r);
+	// d/dz sqrt(z) = 1/(2 sqrt z) = exp(-i th/2)/(2 sqrt r); E = -grad Re sqrt: (Eu, Ev) = -(Re f', -Im f')
+	const double re = std::cos(0.5*th)/(2*sr), im = -std::sin(0.5*th)/(2*sr);
+	Eu = -re;
+	Ev = im;
+	// H = -grad Im sqrt: (Hu, Hv) = -(Im f', Re f')
+	Hu = -im;
+	Hv = -re;
+}
+
+void Operator_Ext_ConformalSheet::BorderFactors(const std::vector<double>* L)
+{
+	const unsigned int* N = m_Op->numLines;
+	double hmin = 1e300;
+	for (int d=0; d<3; ++d)
+		for (unsigned int i=0; i+1<N[d]; ++i)
+			hmin = std::min(hmin, L[d][i+1]-L[d][i]);
+	const double q = 1e-5*hmin;
+	auto vk = [&](const double* v) {
+		return std::make_tuple(std::llround(v[0]/q), std::llround(v[1]/q), std::llround(v[2]/q));
+	};
+	typedef std::tuple<long long, long long, long long> VK;
+	// the triangle edges of each mesh plane's sheets, and how many triangles (of any sheet) share each
+	std::map<std::pair<VK, VK>, int> uses;
+	for (const Tri& T : m_Tri)
+		for (int e=0; e<3; ++e)
+		{
+			VK a = vk(T.p[e]), b = vk(T.p[(e+1)%3]);
+			if (b<a)
+				std::swap(a, b);
+			++uses[{a, b}];
+		}
+	struct Border {double p0[3], p1[3], w[3], u[3], v[3], len;};
+	std::vector<Border> borders;
+	for (const Tri& T : m_Tri)
+	{
+		if (T.plane<0)
+			continue;
+		for (int e=0; e<3; ++e)
+		{
+			const double* A = T.p[e];
+			const double* B = T.p[(e+1)%3];
+			const double* C = T.p[(e+2)%3];
+			VK a = vk(A), b = vk(B);
+			if (b<a)
+				std::swap(a, b);
+			if (uses[{a, b}]!=1)
+				continue;   // shared: inside a sheet, or where two sheets meet
+			Border bd;
+			double len = 0;
+			for (int d=0; d<3; ++d)
+			{
+				bd.p0[d] = A[d];
+				bd.p1[d] = B[d];
+				bd.w[d] = B[d]-A[d];
+				len += bd.w[d]*bd.w[d];
+				bd.v[d] = (d==T.plane) ? 1 : 0;
+			}
+			len = std::sqrt(len);
+			if (len<=q)
+				continue;
+			for (int d=0; d<3; ++d)
+				bd.w[d] /= len;
+			bd.len = len;
+			// u = w x v, turned to point away from the triangle
+			bd.u[0] = bd.w[1]*bd.v[2]-bd.w[2]*bd.v[1];
+			bd.u[1] = bd.w[2]*bd.v[0]-bd.w[0]*bd.v[2];
+			bd.u[2] = bd.w[0]*bd.v[1]-bd.w[1]*bd.v[0];
+			double s = 0;
+			for (int d=0; d<3; ++d)
+				s += (C[d]-A[d])*bd.u[d];
+			if (s>0)
+				for (int d=0; d<3; ++d)
+					bd.u[d] = -bd.u[d];
+			borders.push_back(bd);
+		}
+	}
+	if (borders.empty())
+		return;
+
+	// local coordinates of a point: (u, v) across the border, and how far along it is past its ends
+	auto local = [&](const Border& b, const double* x, double& u, double& v, double& off) {
+		double r[3], a = 0;
+		for (int d=0; d<3; ++d)
+			r[d] = x[d]-b.p0[d];
+		u = v = 0;
+		for (int d=0; d<3; ++d)
+		{
+			u += r[d]*b.u[d];
+			v += r[d]*b.v[d];
+			a += r[d]*b.w[d];
+		}
+		off = std::max(0.0, std::max(-a, a-b.len));
+	};
+	// 3D Gauss over a box, each axis in pieces graded toward both ends (a singular line may cross it anywhere)
+	static const double gx[6] = {-0.9324695142, -0.6612093865, -0.2386191861, 0.2386191861, 0.6612093865, 0.9324695142};
+	static const double gw[6] = {0.1713244924, 0.3607615730, 0.4679139346, 0.4679139346, 0.3607615730, 0.1713244924};
+	const int NP = 6;   // pieces per axis
+	auto nodes1 = [&](double a, double b, std::vector<double>& x, std::vector<double>& w) {
+		x.clear();
+		w.clear();
+		for (int k=0; k<NP; ++k)
+		{
+			const double lo = a+(b-a)*k/NP, hi = a+(b-a)*(k+1)/NP;
+			for (int g=0; g<6; ++g)
+			{
+				x.push_back(0.5*(lo+hi)+0.5*(hi-lo)*gx[g]);
+				w.push_back(0.5*(hi-lo)*gw[g]);
+			}
+		}
+	};
+	// the dual interval of line i on axis a
+	auto dual = [&](int a, unsigned int i, double& lo, double& hi) {
+		lo = (i>0) ? 0.5*(L[a][i-1]+L[a][i]) : L[a][i];
+		hi = (i+1<N[a]) ? 0.5*(L[a][i]+L[a][i+1]) : L[a][i];
+	};
+	std::set<uint64_t> pec(m_PECEdges.begin(), m_PECEdges.end());
+	// lumped elements and excitations keep their edges as they are (their own coefficients)
+	std::vector<std::array<double, 6>> keep;
+	for (CSProperties* prop : m_Op->CSX->GetPropertyByType((CSProperties::PropertyType)(CSProperties::LUMPED_ELEMENT | CSProperties::EXCITATION)))
+		for (size_t i=0; i<prop->GetQtyPrimitives(); ++i)
+		{
+			std::array<double, 6> bb;
+			if (prop->GetPrimitive(i)->GetBoundBox(bb.data()))
+			{
+				for (int a=0; a<3; ++a)
+					if (bb[2*a]>bb[2*a+1])
+						std::swap(bb[2*a], bb[2*a+1]);
+				keep.push_back(bb);
+			}
+		}
+	auto kept = [&](const double* x) {
+		for (const auto& bb : keep)
+		{
+			bool in = true;
+			for (int a=0; a<3; ++a)
+				in &= (x[a]>=bb[2*a]-q) && (x[a]<=bb[2*a+1]+q);
+			if (in)
+				return true;
+		}
+		return false;
+	};
+	// one element: E (mag false) along an edge of axis d, or H along the dual edge of the face of normal d
+	auto factor = [&](const Border& b, bool mag, int d, const double box[3][2], const double* A, double lenA) {
+		std::vector<double> X[3], W[3];
+		for (int a=0; a<3; ++a)
+			nodes1(box[a][0], box[a][1], X[a], W[a]);
+		const double td[3] = {b.u[d], b.v[d], b.w[d]};   // the element's direction in (u, v, w)
+		double energy = 0, vol = 0;
+		double P[3];
+		for (size_t i=0; i<X[0].size(); ++i)
+			for (size_t j=0; j<X[1].size(); ++j)
+				for (size_t k=0; k<X[2].size(); ++k)
+				{
+					P[0] = X[0][i];
+					P[1] = X[1][j];
+					P[2] = X[2][k];
+					double u, v, off;
+					local(b, P, u, v, off);
+					double Eu, Ev, Hu, Hv;
+					HalfPlaneField(u, v, Eu, Ev, Hu, Hv);
+					const double f = mag ? (Hu*td[0]+Hv*td[1]) : (Eu*td[0]+Ev*td[1]);
+					const double wt = W[0][i]*W[1][j]*W[2][k];
+					energy += wt*f*f;
+					vol += wt;
+				}
+		// along the element: its line integral (the potential is not single valued across the sheet)
+		std::vector<double> x, w;
+		nodes1(0, lenA, x, w);
+		double V = 0;
+		for (size_t i=0; i<x.size(); ++i)
+		{
+			for (int a=0; a<3; ++a)
+				P[a] = A[a];
+			P[d] += x[i];
+			double u, v, off;
+			local(b, P, u, v, off);
+			double Eu, Ev, Hu, Hv;
+			HalfPlaneField(u, v, Eu, Ev, Hu, Hv);
+			V += w[i]*(mag ? (Hu*td[0]+Hv*td[1]) : (Eu*td[0]+Ev*td[1]));
+		}
+		if (std::fabs(V)<=1e-9)
+			return 1.0;
+		return lenA*lenA*energy/(V*V*vol);
+	};
+
+	// the elements near each border: within a cell and a half across it, by the border nearest
+	std::unordered_map<uint64_t, std::pair<double, size_t>> bestE, bestF;
+	for (size_t bi=0; bi<borders.size(); ++bi)
+	{
+		const Border& b = borders[bi];
+		unsigned int lo[3], hi[3];
+		for (int a=0; a<3; ++a)
+		{
+			const double m0 = std::min(b.p0[a], b.p1[a]), m1 = std::max(b.p0[a], b.p1[a]);
+			auto i0 = std::lower_bound(L[a].begin(), L[a].end(), m0);
+			auto i1 = std::upper_bound(L[a].begin(), L[a].end(), m1);
+			lo[a] = (unsigned int)std::max<long>(0, (long)(i0-L[a].begin())-2);
+			hi[a] = (unsigned int)std::min<long>(N[a]-1, (long)(i1-L[a].begin())+1);
+		}
+		unsigned int p[3];
+		for (p[0]=lo[0]; p[0]<=hi[0]; ++p[0])
+			for (p[1]=lo[1]; p[1]<=hi[1]; ++p[1])
+				for (p[2]=lo[2]; p[2]<=hi[2]; ++p[2])
+					for (int d=0; d<3; ++d)
+					{
+						if (std::fabs(b.w[d])>0.99)
+							continue;   // along the border
+						if (p[d]+1>=N[d])
+							continue;
+						// edge (d, p): its middle; face (d, p): its centre
+						for (int mag=0; mag<2; ++mag)
+						{
+							double M[3], h = 0;
+							for (int a=0; a<3; ++a)
+							{
+								const bool half = mag ? (a!=d) : (a==d);
+								M[a] = half ? 0.5*(L[a][p[a]]+L[a][std::min(p[a]+1, N[a]-1)]) : L[a][p[a]];
+								h = std::max(h, L[a][std::min(p[a]+1, N[a]-1)]-L[a][p[a]]);
+							}
+							double u, v, off;
+							local(b, M, u, v, off);
+							const double dist = std::sqrt(u*u+v*v+off*off);
+							if (dist>1.5*h)
+								continue;
+							auto& best = mag ? bestF : bestE;
+							const uint64_t k = Key(d, p);
+							auto it = best.find(k);
+							if ((it==best.end()) || (dist<it->second.first))
+								best[k] = {dist, bi};
+						}
+					}
+	}
+	const int which = (int)EnvDouble("OPENEMS_SHEET_BORDER", 3);
+	if (!(which&1))
+		bestE.clear();
+	if (!(which&2))
+		bestF.clear();
+	for (const auto& e : bestE)
+	{
+		int d;
+		unsigned int p[3];
+		FromKey(e.first, d, p);
+		if (pec.count(e.first) || m_CutEdges.count(e.first))
+			continue;
+		double mid[3];
+		for (int a=0; a<3; ++a)
+			mid[a] = (a==d) ? 0.5*(L[a][p[a]]+L[a][p[a]+1]) : L[a][p[a]];
+		if (kept(mid))
+			continue;
+		double box[3][2], A[3];
+		for (int a=0; a<3; ++a)
+		{
+			A[a] = L[a][p[a]];
+			if (a==d)
+			{
+				box[a][0] = L[a][p[a]];
+				box[a][1] = L[a][p[a]+1];
+			}
+			else
+				dual(a, p[a], box[a][0], box[a][1]);
+		}
+		const double K = factor(borders[e.second.second], false, d, box, A, L[d][p[d]+1]-L[d][p[d]]);
+		if (std::isfinite(K) && (K>0))
+			m_EdgeK[e.first] = std::min(20.0, std::max(0.05, K));
+	}
+	for (const auto& f : bestF)
+	{
+		int d;
+		unsigned int p[3];
+		FromKey(f.first, d, p);
+		if (m_SplitFaces.count(f.first))
+			continue;
+		bool ok = true;
+		double box[3][2], A[3];
+		for (int a=0; a<3; ++a)
+			if (a==d)
+			{
+				dual(a, p[a], box[a][0], box[a][1]);
+				A[a] = box[a][0];
+			}
+			else
+			{
+				if (p[a]+1>=N[a])
+					ok = false;
+				else
+				{
+					box[a][0] = L[a][p[a]];
+					box[a][1] = L[a][p[a]+1];
+					A[a] = 0.5*(box[a][0]+box[a][1]);
+				}
+			}
+		if (!ok || (box[d][1]<=box[d][0]))
+			continue;
+		const double K = factor(borders[f.second.second], true, d, box, A, box[d][1]-box[d][0]);
+		if (std::isfinite(K) && (K>0))
+			m_FaceK[f.first] = std::min(20.0, std::max(0.05, K));
+	}
+	m_numBorder = borders.size();
+	if (getenv("OPENEMS_SHEET_DEBUG"))
+	{
+		for (const auto& e : m_EdgeK)
+		{
+			int d; unsigned int p[3];
+			FromKey(e.first, d, p);
+			std::cerr << "edgeK " << d << " " << L[0][p[0]] << " " << L[1][p[1]] << " " << L[2][p[2]] << " " << e.second << std::endl;
+		}
+		for (const auto& e : m_FaceK)
+		{
+			int d; unsigned int p[3];
+			FromKey(e.first, d, p);
+			std::cerr << "faceK " << d << " " << L[0][p[0]] << " " << L[1][p[1]] << " " << L[2][p[2]] << " " << e.second << std::endl;
+		}
+	}
 }
 
 void Operator_Ext_ConformalSheet::BuildUnknowns()
@@ -760,6 +1109,9 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 	for (const auto& pf : m_PartFaces)
 		if (!m_SplitFaces.count(pf.first))
 			faces.insert(pf.first);
+	for (const auto& fk : m_FaceK)
+		if (!m_SplitFaces.count(fk.first))
+			faces.insert(fk.first);
 	std::unordered_map<uint64_t, size_t> currOf, ghostCurrOf;
 	std::set<uint64_t> affectedEdges;
 	for (const auto& ce : m_CutEdges)
@@ -767,6 +1119,8 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 	for (const auto& pe : m_PartEdges)
 		if (!m_CutEdges.count(pe.first))
 			affectedEdges.insert(pe.first);
+	for (const auto& ek : m_EdgeK)
+		affectedEdges.insert(ek.first);
 	for (uint64_t fk : faces)
 	{
 		int n;
@@ -788,7 +1142,14 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 				u.ec0 = Lv;
 				u.ec1 = Rv;
 				auto pf = m_PartFaces.find(fk);
-				if (pf!=m_PartFaces.end())
+				auto fK = m_FaceK.find(fk);
+				if (fK!=m_FaceK.end())
+				{
+					// near a sheet's border (on it too, partly): the field there
+					u.ec0 = Lv*fK->second;
+					u.ec1 = Rv*fK->second;
+				}
+				else if (pf!=m_PartFaces.end())
 				{
 					// in a sheet's plane, partly on it: H normal to the sheet only in the free part
 					double a = pf->second;
@@ -876,10 +1237,17 @@ void Operator_Ext_ConformalSheet::BuildUnknowns()
 			FDTD_FLOAT C, G;
 			op->GetECPair(0, n, p, C, G);
 			auto pe = m_PartEdges.find(ek);
-			if (pe!=m_PartEdges.end())
+			auto eK = m_EdgeK.find(ek);
+			if (eK!=m_EdgeK.end())
 			{
-				C /= pe->second;
-				G /= pe->second;
+				C *= eK->second;   // near a sheet's border (on it too, partly): the field there
+				G *= eK->second;
+			}
+			else if (pe!=m_PartEdges.end())
+			{
+				const double f = std::max(pe->second, EnvDouble("OPENEMS_SHEET_PEFLOOR", 0));
+				C /= f;
+				G /= f;
 			}
 			voltOf[ek] = m_Volt.size();
 			us.push_back(m_Volt.size());
@@ -1231,6 +1599,7 @@ void Operator_Ext_ConformalSheet::ShowStat(std::ostream &ostr) const
 	ostr << " Triangles\t\t: " << m_Tri.size() << std::endl;
 	ostr << " Triangles on a mesh plane, moved off\t: " << m_numSnapped << ", " << m_numMoved << std::endl;
 	ostr << " Edges, faces partly on a sheet: " << m_PartEdges.size() << ", " << m_PartFaces.size() << std::endl;
+	ostr << " Free borders on mesh planes: " << m_numBorder << " segments; edges, faces corrected: " << m_EdgeK.size() << ", " << m_FaceK.size() << std::endl;
 	ostr << " Cut edges, faces\t: " << m_CutEdges.size() << ", " << m_SplitFaces.size() << " (" << m_numClamped << " face parts at the minimum area, "
 		 << m_numPECParts << " edge parts PEC)" << std::endl;
 	ostr << " Edges on a sheet\t: " << m_PECEdges.size() << std::endl;
