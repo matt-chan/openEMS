@@ -70,17 +70,21 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 	std::fill_n(&Conductivity(0,0,0,0), (size_t)3*numLines[0]*numLines[1]*numLines[2], 0.0f);
 	std::fill_n(&Thickness(0,0,0,0), (size_t)3*numLines[0]*numLines[1]*numLines[2], 0.0f);
 	const bool cartesian = (dynamic_cast<Operator_Cylinder*>(m_Op) == NULL);
-	// The z extent of each sheet primitive, found here and not on the threads: CSXCAD's bound box queries are not safe to run
-	// concurrently on one primitive
-	struct ZExtent { bool known; double zMin, zMax; };
+	// The bound box, dimension and z extent of each sheet primitive, found here and not on the threads: CSXCAD's GetBoundBox()
+	// rewrites the primitive's dimension and bound box while it runs, so it must not run while other threads read them
+	struct ZExtent { bool known; double zMin, zMax; double box[6]; int dim; };
 	std::map<CSPrimitives*, ZExtent> sheetZ;
 	for (CSProperties* prop : m_Op->GetGeometryCSX()->GetPropertyByType(CSProperties::CONDUCTINGSHEET))
 		for (CSPrimitives* prim : prop->GetAllPrimitives())
 		{
-			double pbox[6];
-			ZExtent z = {false, 0, 0};
-			if (prim->GetBoundBox(pbox) && (prim->GetBoundBoxCoordSystem() == CARTESIAN))
-				z = {true, std::min(pbox[4], pbox[5]), std::max(pbox[4], pbox[5])};
+			ZExtent z = {false, 0, 0, {0,0,0,0,0,0}, 0};
+			if (prim->GetBoundBox(z.box) && (prim->GetBoundBoxCoordSystem() == CARTESIAN))
+			{
+				z.known = true;
+				z.zMin = std::min(z.box[4], z.box[5]);
+				z.zMax = std::max(z.box[4], z.box[5]);
+			}
+			z.dim = prim->GetDimension();
 			sheetZ[prim] = z;
 		}
 	std::vector<double> zLines(numLines[2]);
@@ -94,6 +98,7 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 		std::vector<unsigned int> pos[3];
 		unsigned int nrPEC[3] = {0,0,0};
 		std::set<unsigned int> notPlanar, zeroValue;
+		std::set<CSPrimitives*> used;   // marked used after the threads
 		bool failed = false;
 	};
 	std::vector<LineResult> lineRes(numLines[0]);
@@ -101,7 +106,6 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 	LineResult& R = lineRes[x];
 	unsigned int pos[3] = {(unsigned int)x, 0, 0};
 	double coord[3];
-	double box[6];
 	int nP, nPP;
 	bool b_pos_on;
 	bool disable_pos;
@@ -177,12 +181,13 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 					CSPropConductingSheet* cs_prop = dynamic_cast<CSPropConductingSheet*>(prop);
 					if (cs_prop)
 					{
-						if (cs_sheet==NULL)
+						auto sheet = sheetZ.find(cs_sheet);
+						if ((cs_sheet==NULL) || (sheet==sheetZ.end()))
 						{
 							R.failed = true; //sanity check, this should never happen
 							return;
 						}
-						if (cs_sheet->GetDimension()!=2)
+						if (sheet->second.dim!=2)
 						{
 							R.notPlanar.insert(cs_sheet->GetID());
 							m_Op->SetVV(n,pos[0],pos[1],pos[2], 0 );
@@ -190,7 +195,7 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 							++R.nrPEC[n];
 							continue;
 						}
-						cs_sheet->SetPrimitiveUsed(true);
+						R.used.insert(cs_sheet);
 
 						if (disable_pos)
 						{
@@ -212,7 +217,7 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 							continue;
 						}
 
-						cs_sheet->GetBoundBox(box);
+						const double* box = sheet->second.box;
 						if (box[2*nP]!=box[2*nP+1])
 							tanDir(n, pos[0], pos[1], pos[2]) = nP;
 						if (box[2*nPP]!=box[2*nPP+1])
@@ -239,6 +244,8 @@ bool Operator_Ext_ConductingSheet::BuildExtension()
 			m_Op->m_Nr_PEC[n] += R.nrPEC[n];
 		}
 		notPlanar.insert(R.notPlanar.begin(), R.notPlanar.end());
+		for (CSPrimitives* prim : R.used)
+			prim->SetPrimitiveUsed(true);
 		zeroValue.insert(R.zeroValue.begin(), R.zeroValue.end());
 	}
 
